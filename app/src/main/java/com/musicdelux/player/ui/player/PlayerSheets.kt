@@ -193,21 +193,12 @@ fun QueueSheet(onDismiss: () -> Unit) {
                             )
                             .then(dragModifier)
                             .clickable { queue.indices.firstOrNull { serverEntries[it].key == e.key }?.let(p::skipToQueueIndex) }
-                            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ArtworkImage(s, Modifier.size(44.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
-                                color = if (current) Palette.Accent else Palette.TextPrimary)
-                            Text("${s.displayArtist} · ${formatTime(s.duration)}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
-                                color = Palette.TextSecondary)
-                        }
-                        if (current) Icon(Md.GraphicEq, null, tint = Palette.Accent, modifier = Modifier.padding(horizontal = 6.dp))
                         // Asa de arrastre: aquí el arrastre empieza al instante.
                         Box(
-                            Modifier.size(44.dp).pointerInput(e.key) {
+                            Modifier.size(40.dp).pointerInput(e.key) {
                                 detectDragGestures(
                                     onDragStart = { dragKey = e.key; dragFrom = entries.indexOfFirst { it.key == e.key }; dragDelta = 0f },
                                     onDrag = { change, amount -> change.consume(); dragDelta += amount.y; checkSwap() },
@@ -219,6 +210,16 @@ fun QueueSheet(onDismiss: () -> Unit) {
                         ) {
                             Icon(Md.DragHandle, "Arrastrar para mover", tint = if (dragged) Palette.Accent else Palette.TextSecondary)
                         }
+                        Spacer(Modifier.width(4.dp))
+                        ArtworkImage(s, Modifier.size(44.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
+                                color = if (current) Palette.Accent else Palette.TextPrimary)
+                            Text("${s.displayArtist} · ${formatTime(s.duration)}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                                color = Palette.TextSecondary)
+                        }
+                        if (current) Icon(Md.GraphicEq, null, tint = Palette.Accent, modifier = Modifier.padding(horizontal = 6.dp))
                     }
                 }
             }

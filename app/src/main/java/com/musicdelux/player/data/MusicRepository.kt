@@ -324,18 +324,33 @@ class MusicRepository(
     /** Copia la imagen elegida a la app y la usa como portada de la canción. */
     suspend fun setCustomCover(songId: Long, image: android.net.Uri): Boolean {
         val file = withContext(Dispatchers.IO) { CoverStore.save(context, songId, image) } ?: return false
-        val prev = dao.edit(songId)
-        prev?.coverPath?.let { old -> withContext(Dispatchers.IO) { java.io.File(old).delete() } }
-        dao.upsertEdit(
-            (prev ?: SongEditEntity(songId = songId, updatedAt = 0)).copy(coverPath = file.absolutePath, updatedAt = System.currentTimeMillis())
-        )
+        setCoverFile(listOf(songId), file)
         return true
+    }
+
+    /**
+     * Usa [file] como portada de varias canciones (p. ej. todo un álbum comparte un solo archivo).
+     * Las portadas anteriores se borran solo si ya ninguna canción las usa.
+     */
+    suspend fun setCoverFile(songIds: List<Long>, file: java.io.File) {
+        val now = System.currentTimeMillis()
+        val old = HashSet<String>()
+        for (id in songIds) {
+            val prev = dao.edit(id)
+            prev?.coverPath?.takeIf { it != file.absolutePath }?.let(old::add)
+            dao.upsertEdit((prev ?: SongEditEntity(songId = id, updatedAt = 0)).copy(coverPath = file.absolutePath, updatedAt = now))
+        }
+        old.forEach { releaseCover(it) }
+    }
+
+    private suspend fun releaseCover(path: String) {
+        if (dao.coverRefs(path) == 0) withContext(Dispatchers.IO) { java.io.File(path).delete() }
     }
 
     suspend fun removeCustomCover(songId: Long) {
         val prev = dao.edit(songId) ?: return
-        prev.coverPath?.let { withContext(Dispatchers.IO) { java.io.File(it).delete() } }
         dao.upsertEdit(prev.copy(coverPath = null, updatedAt = System.currentTimeMillis()))
+        prev.coverPath?.let { releaseCover(it) }
     }
 
     suspend fun resetTags(songId: Long) {

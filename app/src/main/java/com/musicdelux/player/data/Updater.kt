@@ -26,7 +26,7 @@ import java.security.MessageDigest
  * Busca versiones nuevas en las "Releases" de GitHub, descarga el APK y abre el instalador de Android.
  * Es lo único de la app que usa Internet, y se puede desactivar en Ajustes.
  */
-class Updater(private val context: Context, private val prefs: Prefs, private val scope: CoroutineScope) {
+class Updater(private val context: Context, private val prefs: Prefs, private val scope: CoroutineScope, private val net: NetworkMonitor) {
 
     data class Release(
         val version: String,
@@ -70,6 +70,7 @@ class Updater(private val context: Context, private val prefs: Prefs, private va
     /** Revisión automática al abrir la app (como mucho cada 12 h). Devuelve la versión nueva si la hay. */
     suspend fun autoCheck(): Release? {
         if (!prefs.autoUpdateCheck.value) return null
+        if (!net.online.value) return null // sin red: ni lo intentamos
         if (System.currentTimeMillis() - prefs.lastUpdateCheck < 12 * 3600_000L) return null
         check()
         val s = _state.value
@@ -78,6 +79,10 @@ class Updater(private val context: Context, private val prefs: Prefs, private va
 
     suspend fun check() {
         if (_state.value is State.Downloading) return
+        if (!net.online.value) {
+            _state.value = State.Error("Sin conexión a Internet")
+            return
+        }
         _state.value = State.Checking
         _state.value = withContext(Dispatchers.IO) {
             try {

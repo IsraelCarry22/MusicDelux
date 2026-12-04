@@ -28,6 +28,8 @@ class AppActions(
     /** Guarda las etiquetas editadas dentro de los archivos (pide permiso si hace falta). */
     val writeTags: (List<Song>) -> Unit,
     val openKaraoke: () -> Unit,
+    /** Navegador dentro de la app para buscar una portada o una letra. */
+    val openWeb: (com.musicdelux.player.ui.web.WebRequest) -> Unit,
 )
 
 val LocalActions = staticCompositionLocalOf<AppActions> { error("AppActions no disponible") }

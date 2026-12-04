@@ -3,6 +3,17 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.8.0 -->
+## v0.8.0 — Portadas en alta calidad y navegador
+
+- **Portadas en línea** con **iTunes** (hasta 3000 px) y **Deezer** (1000 px), gratis y sin cuentas.
+- **Selector de portada**: en *Cambiar portada* ves varias opciones con su fuente y resolución; aplícala a la canción o a **todo el álbum**. También desde la galería.
+- **Arreglar portadas de todo** (Ajustes → En línea): busca en segundo plano las portadas que faltan o se ven borrosas y solo las cambia si la nueva es mejor. Opción **Solo con Wi‑Fi**.
+- **Sin cargas al abrir**: la app no descarga nada por su cuenta. Revisa en el teléfono qué portadas se pueden mejorar y te avisa en Ajustes (**Buscar ahora** o **Después**).
+- **Navegador dentro de la app**: busca la portada en la web y mantén pulsada la imagen para usarla, o copia una letra y guárdala con un toque (desde la pantalla de letras).
+- **Sin conexión, cero esperas**: si no hay Internet, todo lo en línea (también las actualizaciones) se omite al instante.
+- Cola: las rayitas para arrastrar ahora están a la **izquierda**.
+
 <!-- v0.7.0 -->
 ## v0.7.0 — Cola arrastrable, aleatorio real y widgets minimalistas
 

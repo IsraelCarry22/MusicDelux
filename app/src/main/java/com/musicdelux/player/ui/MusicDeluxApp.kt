@@ -105,7 +105,9 @@ fun MusicDeluxApp(container: AppContainer) {
     var tool by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf<List<Song>?>(null) }
     var pendingDelete by remember { mutableStateOf<List<Song>>(emptyList()) }
-    var coverFor by remember { mutableStateOf<Song?>(null) }
+    var coverFor by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var coverPicker by remember { mutableStateOf<Song?>(null) }
+    var webRequest by remember { mutableStateOf<com.musicdelux.player.ui.web.WebRequest?>(null) }
     /** Editor de lista inteligente: null = cerrado, -1 = nueva, id = editar. */
     var rulesEditor by remember { mutableStateOf<Long?>(null) }
     var karaoke by rememberSaveable { mutableStateOf(false) }
@@ -126,11 +128,17 @@ fun MusicDeluxApp(container: AppContainer) {
         else if (SongFiles.deleteLegacy(context, songs, deleteLauncher = null)) onDeleted(songs)
     }
     val coverLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        val song = coverFor ?: return@rememberLauncherForActivityResult
-        coverFor = null
+        val songs = coverFor.takeIf { it.isNotEmpty() } ?: return@rememberLauncherForActivityResult
+        coverFor = emptyList()
         if (uri != null) scope.launch {
-            val ok = container.repository.setCustomCover(song.id, uri)
-            feedback.show(if (ok) "Portada actualizada" else "No se pudo usar esa imagen", Md.Image)
+            val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.musicdelux.player.data.CoverStore.save(context, songs.first().id, uri)
+            }
+            if (file != null) container.repository.setCoverFile(songs.map { it.id }, file)
+            feedback.show(
+                when { file == null -> "No se pudo usar esa imagen"; songs.size > 1 -> "Portada aplicada a ${songs.size} canciones"; else -> "Portada actualizada" },
+                Md.Image,
+            )
         }
     }
 
@@ -193,10 +201,7 @@ fun MusicDeluxApp(container: AppContainer) {
             feedback = { text, icon -> feedback.show(text, icon) },
             showDetails = { details = it },
             editTags = { editing = it },
-            pickCover = { song ->
-                coverFor = song
-                coverLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
+            pickCover = { song -> coverPicker = song },
             setRingtone = { song ->
                 when (SongFiles.setRingtone(context, song)) {
                     SongFiles.RingtoneResult.OK -> feedback.show("Establecida como tono de llamada", Md.NotificationsActive)
@@ -210,6 +215,7 @@ fun MusicDeluxApp(container: AppContainer) {
             editRules = { rulesEditor = it ?: -1L },
             writeTags = { requestWrite(it) },
             openKaraoke = { karaoke = true },
+            openWeb = { webRequest = it },
         )
     }
 
@@ -217,6 +223,16 @@ fun MusicDeluxApp(container: AppContainer) {
     androidx.compose.runtime.LaunchedEffect(Unit) {
         container.updater.autoCheck()?.let {
             feedback.show("Nueva versión ${it.version} disponible · ve a Ajustes", Md.Refresh)
+        }
+    }
+
+    // Portadas: revisión local en segundo plano (sin red) y aviso si hay portadas mejorables.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        container.covers.scheduleDetection()
+        container.covers.state.collect { st ->
+            if (st is com.musicdelux.player.data.CoverFixer.State.Notice) {
+                feedback.show("Podemos mejorar ${st.count} portadas · ve a Ajustes", Md.Image)
+            }
         }
     }
 
@@ -269,6 +285,13 @@ fun MusicDeluxApp(container: AppContainer) {
                 KaraokeScreen(onClose = { karaoke = false })
             }
 
+            AnimatedVisibility(visible = webRequest != null, enter = fadeIn(), exit = fadeOut()) {
+                // Se recuerda la última petición para que la animación de salida tenga contenido.
+                val last = remember { mutableStateOf(webRequest) }
+                webRequest?.let { last.value = it }
+                last.value?.let { com.musicdelux.player.ui.web.WebScreen(it, onClose = { webRequest = null }) }
+            }
+
             FeedbackHost(
                 feedback,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (playerOpen || current == null) 24.dp else 84.dp),
@@ -280,6 +303,17 @@ fun MusicDeluxApp(container: AppContainer) {
         addToPlaylist?.let { s -> AddToPlaylistDialog(s) { addToPlaylist = null } }
         details?.let { s -> SongDetailsSheet(s, onEdit = { details = null; editing = s }) { details = null } }
         editing?.let { s -> EditTagsSheet(s) { editing = null } }
+        coverPicker?.let { s ->
+            com.musicdelux.player.ui.components.CoverPickerSheet(
+                s,
+                onGallery = { songs ->
+                    coverPicker = null
+                    coverFor = songs
+                    coverLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onDismiss = { coverPicker = null },
+            )
+        }
         rulesEditor?.let { id -> RulePlaylistEditor(id.takeIf { it > 0 }) { rulesEditor = null } }
         when (tool) {
             "speed" -> SpeedSheet { tool = null }

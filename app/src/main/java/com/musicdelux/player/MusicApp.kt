@@ -52,7 +52,9 @@ class AppContainer(app: Application) {
     val lyrics = LyricsRepository(app)
     val loudness = com.musicdelux.player.data.LoudnessManager(app, db, repository, scope)
     val backup = com.musicdelux.player.data.BackupManager(app, db, repository, prefs)
-    val updater = com.musicdelux.player.data.Updater(app, prefs, scope)
+    val network = com.musicdelux.player.data.NetworkMonitor(app, prefs)
+    val updater = com.musicdelux.player.data.Updater(app, prefs, scope, network)
+    val covers = com.musicdelux.player.data.CoverFixer(app, repository, prefs, network, scope)
     private val appContext = app
 
     /** Escanea la biblioteca si aún no se ha hecho (p. ej. cuando el widget abre la app en frío). */

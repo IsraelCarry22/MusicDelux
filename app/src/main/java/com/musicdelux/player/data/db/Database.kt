@@ -133,6 +133,9 @@ interface MusicDao {
     @Query("SELECT * FROM song_edits")
     fun edits(): Flow<List<SongEditEntity>>
 
+    @Query("SELECT COUNT(*) FROM song_edits WHERE coverPath = :path")
+    suspend fun coverRefs(path: String): Int
+
     @Query("SELECT * FROM song_edits WHERE songId = :id")
     suspend fun edit(id: Long): SongEditEntity?
 

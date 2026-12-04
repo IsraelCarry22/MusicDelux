@@ -1,7 +1,7 @@
 # Music Delux
 
-Reproductor de música local para Android. Tu música, letras y portadas nunca salen del teléfono:
-Internet se usa **solo** para buscar actualizaciones en GitHub (se puede desactivar).
+Reproductor de música local para Android. Tu música nunca sale del teléfono. Internet se usa solo para
+actualizaciones y, cuando tú lo pides, para buscar portadas (iTunes/Deezer) o abrir el navegador; sin conexión, nada de eso se intenta.
 Inspirado en reproductores tipo DDMusic, con diseño y código propios.
 
 ## Descargar
@@ -14,6 +14,13 @@ Novedades de cada versión: [CHANGELOG.md](CHANGELOG.md).
 
 **Stack:** Kotlin · Jetpack Compose (Material 3) · Media3/ExoPlayer · Room · Coil · Palette.
 `minSdk 26` (Android 8) · `targetSdk 35`.
+
+## Novedades v0.8
+
+- **Portadas en alta calidad** (iTunes hasta 3000 px, Deezer 1000 px) con **selector** por canción o álbum.
+- **Arreglar portadas de todo** en segundo plano; al abrir la app solo avisa ("Buscar ahora / Después"), no descarga nada por su cuenta.
+- **Navegador integrado** para buscar portadas o letras en la web.
+- Sin conexión, todo lo en línea se omite al instante.
 
 ## Novedades v0.7
 

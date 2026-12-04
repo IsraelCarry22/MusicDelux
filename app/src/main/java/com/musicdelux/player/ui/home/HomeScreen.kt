@@ -79,11 +79,13 @@ fun HomeScreen() {
             )
             IconButton(onClick = { actions.navigate(Routes.SEARCH) }) { Icon(Md.Search, "Buscar") }
             val update by LocalContainer.current.updater.state.collectAsStateWithLifecycle()
+            val coverNotice by LocalContainer.current.covers.state.collectAsStateWithLifecycle()
             IconButton(onClick = { actions.navigate(Routes.SETTINGS) }) {
                 Box {
                     Icon(Md.Settings, "Ajustes")
-                    // Punto de aviso cuando hay una versión nueva
-                    if (update is com.musicdelux.player.data.Updater.State.Available) Box(
+                    // Punto de aviso cuando hay una versión nueva o portadas por mejorar
+                    if (update is com.musicdelux.player.data.Updater.State.Available ||
+                        coverNotice is com.musicdelux.player.data.CoverFixer.State.Notice) Box(
                         Modifier.align(Alignment.TopEnd).size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Palette.Accent)
                     )
                 }

@@ -23,6 +23,8 @@ data class Lyrics(val lines: List<LyricLine>, val synced: Boolean, val source: S
 class LyricsRepository(private val context: Context) {
 
     private val dir = File(context.filesDir, "lyrics").apply { mkdirs() }
+    /** Cambia cada vez que se guarda o borra una letra (la UI la vuelve a cargar). */
+    val version = kotlinx.coroutines.flow.MutableStateFlow(0L)
     private fun stored(song: Song) = File(dir, "${song.id}.lrc")
 
     suspend fun load(song: Song): Lyrics? = withContext(Dispatchers.IO) {
@@ -43,15 +45,17 @@ class LyricsRepository(private val context: Context) {
     suspend fun importFrom(song: Song, uri: Uri): Lyrics? = withContext(Dispatchers.IO) {
         val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: return@withContext null
         stored(song).writeText(text)
+        version.value++
         parse(text, "Guardada en la app")
     }
 
     suspend fun save(song: Song, text: String): Lyrics? = withContext(Dispatchers.IO) {
         stored(song).writeText(text)
+        version.value++
         parse(text, "Guardada en la app")
     }
 
-    suspend fun delete(song: Song) = withContext(Dispatchers.IO) { stored(song).delete() }
+    suspend fun delete(song: Song) = withContext(Dispatchers.IO) { stored(song).delete().also { version.value++ } }
 
     companion object {
         private val TIME = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")

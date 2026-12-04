@@ -73,6 +73,22 @@ class Prefs(context: Context) {
     val widgetCover: StateFlow<Boolean> = _widgetCover.asStateFlow()
     fun setWidgetCover(v: Boolean) = setBool(_widgetCover, "widget_cover", v)
 
+    // ---- En línea (portadas) ----
+    /** Buscar portadas en iTunes/Deezer y permitir el navegador. Solo se conecta cuando hace falta. */
+    private val _onlineCovers = boolFlow("online_covers", true)
+    val onlineCovers: StateFlow<Boolean> = _onlineCovers.asStateFlow()
+    fun setOnlineCovers(v: Boolean) = setBool(_onlineCovers, "online_covers", v)
+
+    /** "Arreglar portadas de todo" solo con Wi‑Fi (para no gastar datos). */
+    private val _coversWifiOnly = boolFlow("covers_wifi_only", true)
+    val coversWifiOnly: StateFlow<Boolean> = _coversWifiOnly.asStateFlow()
+    fun setCoversWifiOnly(v: Boolean) = setBool(_coversWifiOnly, "covers_wifi_only", v)
+
+    /** Hasta cuándo no volver a avisar de portadas mejorables (botón "Después"). */
+    var coversNoticeSnoozeUntil: Long
+        get() = sp.getLong("covers_snooze", 0)
+        set(v) = sp.edit().putLong("covers_snooze", v).apply()
+
     // ---- Actualizaciones ----
     private val _autoUpdate = boolFlow("auto_update", true)
     val autoUpdateCheck: StateFlow<Boolean> = _autoUpdate.asStateFlow()

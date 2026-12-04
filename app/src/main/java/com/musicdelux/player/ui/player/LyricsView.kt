@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +51,10 @@ fun LyricsView(song: Song, position: Long, modifier: Modifier = Modifier) {
     var lyrics by remember(song.id) { mutableStateOf<Lyrics?>(null) }
     var loaded by remember(song.id) { mutableStateOf(false) }
     var pasting by remember { mutableStateOf(false) }
+    val actions = com.musicdelux.player.ui.components.LocalActions.current
+    val lyricsVersion by c.lyrics.version.collectAsState()
 
-    LaunchedEffect(song.id) {
+    LaunchedEffect(song.id, lyricsVersion) {
         lyrics = c.lyrics.load(song)
         loaded = true
     }
@@ -79,6 +82,10 @@ fun LyricsView(song: Song, position: Long, modifier: Modifier = Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SoftButton("Importar", icon = Md.FileOpen) { picker.launch(arrayOf("*/*")) }
                     SoftButton("Pegar", icon = Md.ContentPaste) { pasting = true }
+                }
+                Spacer(Modifier.height(10.dp))
+                SoftButton("Buscar en la web", icon = Md.Language) {
+                    actions.openWeb(com.musicdelux.player.ui.web.WebRequest.lyrics(song))
                 }
             }
             else -> SyncedLyrics(l, position, onSeek = c.player::seekTo, onDelete = {

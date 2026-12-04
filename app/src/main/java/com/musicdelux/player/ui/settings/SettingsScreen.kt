@@ -58,11 +58,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.musicdelux.player.data.Updater
+import com.musicdelux.player.data.CoverFixer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import java.text.SimpleDateFormat
@@ -99,6 +101,10 @@ fun SettingsScreen() {
     val update by c.updater.state.collectAsStateWithLifecycle()
     val autoUpdate by c.prefs.autoUpdateCheck.collectAsStateWithLifecycle()
     var updateDialog by remember { mutableStateOf<Updater.Release?>(null) }
+    val coversState by c.covers.state.collectAsStateWithLifecycle()
+    val onlineCovers by c.prefs.onlineCovers.collectAsStateWithLifecycle()
+    val coversWifi by c.prefs.coversWifiOnly.collectAsStateWithLifecycle()
+    val online by c.network.online.collectAsStateWithLifecycle()
     var installWhenReady by remember { mutableStateOf(false) }
     fun install(file: java.io.File) {
         if (!c.updater.canInstall()) {
@@ -132,6 +138,24 @@ fun SettingsScreen() {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         SimpleTopBar("Ajustes", onBack = actions.back)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            // Aviso: portadas que se pueden mejorar (solo se descarga si el usuario lo pide).
+            (coversState as? CoverFixer.State.Notice)?.let { n ->
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(16.dp)).background(Palette.Accent.copy(alpha = 0.14f)).padding(16.dp)
+                ) {
+                    Text("Podemos mejorar ${n.count} portadas", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Hay álbumes sin portada o con portada de baja calidad. Podemos buscar versiones en alta calidad " +
+                            "(iTunes y Deezer) ahora o más tarde." + if (!online) " Ahora no tienes conexión." else "",
+                        style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary,
+                    )
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { c.covers.snooze() }) { Text("Después", color = Palette.TextSecondary) }
+                        TextButton(onClick = c.covers::fixAll, enabled = online) { Text("Buscar ahora", color = Palette.Accent) }
+                    }
+                }
+            }
             Header("Actualizaciones")
             val u = update
             val available = u is Updater.State.Available
@@ -165,6 +189,35 @@ fun SettingsScreen() {
             }
             Item(Md.NotificationsNone, "Buscar automáticamente", "Revisa GitHub al abrir la app (máx. 2 veces al día)",
                 trailing = { Switch(autoUpdate, c.prefs::setAutoUpdate, colors = switchColors) }) { c.prefs.setAutoUpdate(!autoUpdate) }
+
+            Header("En línea")
+            Item(Md.Image, "Portadas en línea", "Busca portadas en alta calidad en iTunes y Deezer solo cuando lo pidas",
+                trailing = { Switch(onlineCovers, c.prefs::setOnlineCovers, colors = switchColors) }) { c.prefs.setOnlineCovers(!onlineCovers) }
+            if (onlineCovers) {
+                val cs = coversState
+                Item(
+                    Md.Refresh,
+                    when (cs) {
+                        is CoverFixer.State.Running -> "Buscando portadas… ${cs.done}/${cs.total}"
+                        is CoverFixer.State.Finished -> if (cs.message != null) "Arreglar portadas de todo" else "Listo: ${cs.fixed} portadas mejoradas"
+                        else -> "Arreglar portadas de todo"
+                    },
+                    when (cs) {
+                        is CoverFixer.State.Running -> "${cs.fixed} mejoradas hasta ahora · toca para detener"
+                        is CoverFixer.State.Finished -> cs.message ?: if (cs.notFound > 0) "${cs.notFound} sin resultados (puedes elegirlas a mano)" else "Todo en orden"
+                        is CoverFixer.State.Notice -> "${cs.count} álbumes sin portada o en baja calidad"
+                        else -> if (online) "Busca en segundo plano las que faltan o se ven borrosas" else "Sin conexión: se hará cuando tengas Internet"
+                    },
+                ) {
+                    if (cs is CoverFixer.State.Running) c.covers.cancel() else c.covers.fixAll()
+                }
+                if (cs is CoverFixer.State.Running && cs.total > 0) {
+                    LinearProgressIndicator(progress = { cs.done / cs.total.toFloat() }, color = Palette.Accent,
+                        modifier = Modifier.fillMaxWidth().padding(start = 62.dp, end = 20.dp))
+                }
+                Item(Md.WifiOff, "Solo con Wi‑Fi", "\"Arreglar portadas de todo\" no gasta tus datos móviles",
+                    trailing = { Switch(coversWifi, c.prefs::setCoversWifiOnly, colors = switchColors) }) { c.prefs.setCoversWifiOnly(!coversWifi) }
+            }
 
             Header("Biblioteca")
             Item(Md.Refresh, "Volver a escanear", if (scanning) "Escaneando…" else "${songsLabel(songs.size)} en la biblioteca") { c.repository.rescan() }
@@ -247,7 +300,8 @@ fun SettingsScreen() {
             Header("Privacidad")
             Item(Md.DeleteSweep, "Borrar historial", "Reinicia recientes y más reproducidos") { clearDialog = true }
             Item(Md.WifiOff, "Tu música no sale del teléfono",
-                "Solo se usa Internet para buscar y descargar actualizaciones desde GitHub (puedes desactivarlo arriba).") {}
+                "Internet solo se usa para actualizaciones y, si lo pides, para buscar portadas o abrir el navegador. " +
+                    "Solo se envían el artista y el álbum. Sin conexión, nada de esto se intenta.") {}
 
             Header("Acerca de")
             Item(Md.Info, "Music Delux", "Versión ${com.musicdelux.player.BuildConfig.VERSION_NAME}") {}
