@@ -52,6 +52,11 @@ data class AppTheme(
 )
 
 /** Temas a elegir en Ajustes → Apariencia. En los claros el texto pasa a ser oscuro automáticamente. */
+private fun currentHour() = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+
+/** ¿Es "de día" a esta hora? Admite horarios que cruzan la medianoche. */
+fun isDay(hour: Int, start: Int, end: Int) = if (start <= end) hour in start until end else hour >= start || hour < end
+
 object AppThemes {
     private fun dark(key: String, name: String, bg: Long, surface: Long, high: Long, secondary: Long = 0xFFB3B3BB) =
         AppTheme(key, name, Color(bg), Color(surface), Color(high), Color.White, Color(secondary), light = false)
@@ -119,7 +124,23 @@ private fun typography(secondary: Color) = Typography(
 fun MusicDeluxTheme(content: @Composable () -> Unit) {
     val c = MusicApp.instance.container
     val accentKey by c.prefs.accent.collectAsStateWithLifecycle()
-    val themeKey by c.prefs.theme.collectAsStateWithLifecycle()
+    val fixedKey by c.prefs.theme.collectAsStateWithLifecycle()
+    val mode by c.prefs.themeMode.collectAsStateWithLifecycle()
+    val lightKey by c.prefs.themeLight.collectAsStateWithLifecycle()
+    val darkKey by c.prefs.themeDark.collectAsStateWithLifecycle()
+    val dayStart by c.prefs.dayStart.collectAsStateWithLifecycle()
+    val dayEnd by c.prefs.dayEnd.collectAsStateWithLifecycle()
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    // Hora actual, revisada cada minuto (solo en el modo "por hora").
+    var hour by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(currentHour()) }
+    androidx.compose.runtime.LaunchedEffect(mode) {
+        while (mode == "schedule") { hour = currentHour(); kotlinx.coroutines.delay(60_000) }
+    }
+    val themeKey = when (mode) {
+        "system" -> if (systemDark) darkKey else lightKey
+        "schedule" -> if (isDay(hour, dayStart, dayEnd)) lightKey else darkKey
+        else -> fixedKey
+    }
     val theme = AppThemes.of(themeKey)
     val song by c.player.currentSong.collectAsStateWithLifecycle()
     val artColor by rememberArtworkColor(if (accentKey == "auto") song else null)

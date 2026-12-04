@@ -49,13 +49,15 @@ class AppContainer(app: Application) {
     val effects = AudioEffectsManager(prefs)
     val player = PlayerConnection(app, repository, prefs, scope)
     val sleepTimer = SleepTimer(scope, player)
-    val lyrics = LyricsRepository(app)
-    val artistImages = com.musicdelux.player.data.ArtistImages(app)
-    val loudness = com.musicdelux.player.data.LoudnessManager(app, db, repository, scope)
-    val backup = com.musicdelux.player.data.BackupManager(app, db, repository, prefs)
     val network = com.musicdelux.player.data.NetworkMonitor(app, prefs)
+    val lyrics = LyricsRepository(app, prefs, network)
+    val artistImages = com.musicdelux.player.data.ArtistImages(app)
+    val artistInfo = com.musicdelux.player.data.ArtistInfoRepository(app)
+    val songMemory = com.musicdelux.player.data.SongMemory(app)
+    val loudness = com.musicdelux.player.data.LoudnessManager(app, db, repository, scope)
+    val backup = com.musicdelux.player.data.BackupManager(app, db, repository, prefs, artistImages)
     val updater = com.musicdelux.player.data.Updater(app, prefs, scope, network)
-    val covers = com.musicdelux.player.data.CoverFixer(app, repository, prefs, network, scope)
+    val covers = com.musicdelux.player.data.CoverFixer(app, repository, prefs, network, scope, artistImages)
     private val appContext = app
 
     /** Escanea la biblioteca si aún no se ha hecho (p. ej. cuando el widget abre la app en frío). */

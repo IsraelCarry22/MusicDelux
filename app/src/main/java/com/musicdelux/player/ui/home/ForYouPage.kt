@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -101,6 +102,7 @@ fun ForYouPage() {
             }
         }
 
+        item { WeekLiveCard() }
         if (monthStats.plays > 0) item { MonthCard(monthStats.plays, monthStats.minutes) }
         if (monthStats.plays > 0 || most.isNotEmpty()) item {
             Row(
@@ -284,3 +286,91 @@ fun SongCarousel(songs: List<Song>, ranked: Boolean = false, onPlay: (Int) -> Un
     }
 }
 
+
+/** Estadísticas de los últimos 7 días que se actualizan mientras escuchas. */
+@Composable
+private fun WeekLiveCard() {
+    val c = LocalContainer.current
+    val actions = LocalActions.current
+    val byId by c.repository.songsById.collectAsStateWithLifecycle()
+    val dayMs = 86_400_000L
+    val today = remember {
+        java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val from = today - 6 * dayMs
+    val events by remember(from) { c.repository.eventsSince(from) }.collectAsStateWithLifecycle(emptyList())
+    if (events.isEmpty()) return
+    val perDay = LongArray(7)
+    events.forEach { e ->
+        val d = ((e.playedAt - from) / dayMs).toInt().coerceIn(0, 6)
+        perDay[d] += byId[e.songId]?.duration ?: 0L
+    }
+    val totalMin = perDay.sum() / 60_000
+    val topSong = events.groupingBy { it.songId }.eachCount().maxByOrNull { it.value }?.let { (id, n) -> byId[id]?.let { it to n } }
+    val topArtist = events.mapNotNull { byId[it.songId]?.displayArtist }.groupingBy { it }.eachCount().maxByOrNull { it.value }
+    val todayMin = perDay[6] / 60_000
+    val max = (perDay.maxOrNull() ?: 1L).coerceAtLeast(1L)
+    val days = listOf("D", "L", "M", "X", "J", "V", "S")
+    val firstDow = java.util.Calendar.getInstance().apply { timeInMillis = from }.get(java.util.Calendar.DAY_OF_WEEK) - 1
+
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(Palette.TextPrimary.copy(alpha = 0.05f)).padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Tu semana", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${events.size} reproducciones · " + (if (totalMin >= 60) "${totalMin / 60} h ${totalMin % 60} min" else "$totalMin min") +
+                        " · hoy $todayMin min",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary,
+                )
+            }
+            Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Palette.Accent))
+            Spacer(Modifier.width(6.dp))
+            Text("En vivo", fontSize = 11.sp, color = Palette.Accent)
+        }
+        Row(Modifier.fillMaxWidth().height(70.dp).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            perDay.forEachIndexed { i, ms ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    val frac = (ms.toFloat() / max).coerceIn(0.04f, 1f)
+                    Box(
+                        Modifier.fillMaxWidth().fillMaxHeight(frac * 0.75f).clip(RoundedCornerShape(4.dp))
+                            .background(if (i == 6) Palette.Accent else Palette.TextPrimary.copy(alpha = 0.18f)),
+                    )
+                    Text(days[(firstDow + i) % 7], fontSize = 10.sp, color = Palette.TextSecondary)
+                }
+            }
+        }
+        topSong?.let { (s, n) ->
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(10.dp)).clickable { c.player.playSongs(listOf(s)) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ArtworkImage(s, Modifier.size(36.dp), RoundedCornerShape(6.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Tu canción de la semana", fontSize = 11.sp, color = Palette.TextSecondary)
+                    Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                }
+                Text("$n veces", fontSize = 12.sp, color = Palette.TextSecondary)
+            }
+        }
+        topArtist?.let { (name, n) ->
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).clickable { actions.navigate(Routes.artist(name)) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.musicdelux.player.ui.components.ArtistImage(name, null, Modifier.size(36.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Artista de la semana", fontSize = 11.sp, color = Palette.TextSecondary)
+                    Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                }
+                Text("$n veces", fontSize = 12.sp, color = Palette.TextSecondary)
+            }
+        }
+    }
+}

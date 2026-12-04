@@ -115,7 +115,7 @@ fun KaraokeScreen(onClose: () -> Unit) {
                         "El karaoke necesita una letra sincronizada (.lrc).\nImpórtala o pégala desde Letras.",
                         color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center, fontSize = 18.sp,
                     )
-                    else -> KaraokeLines(l.lines, position)
+                    else -> KaraokeLines(l.lines, position + c.lyrics.offset(s.id))
                 }
             }
         }

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
 import java.text.Normalizer
@@ -34,8 +35,13 @@ data class CoverCandidate(
  * Búsqueda de portadas en APIs gratuitas sin registro:
  * - iTunes Search API: portadas hasta 3000×3000.
  * - Deezer API: portadas de 1000×1000.
+ * - MusicBrainz + Cover Art Archive: portadas originales (a veces enormes), ideal para discos raros.
  */
 object CoverSearch {
+
+    /** MusicBrainz permite 1 petición por segundo. */
+    private val mbLock = kotlinx.coroutines.sync.Mutex()
+    private var mbLast = 0L
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
@@ -70,6 +76,7 @@ object CoverSearch {
             async { deezer("https://api.deezer.com/search/album?limit=10&q=${enc(q)}", album = true) },
             async { itunes(q, "song") },
             async { deezer("https://api.deezer.com/search?limit=10&q=${enc(q)}", album = false) },
+            async { musicBrainz(q, limit = 6) },
         ).awaitAll()
         // Intercala fuentes y quita repetidas.
         val seen = HashSet<String>()
@@ -96,6 +103,15 @@ object CoverSearch {
                 else deezer("https://api.deezer.com/search?limit=10&q=${enc("artist:\"$artist\" track:\"$title\"")}", album = false)
             },
         ).awaitAll().flatten()
+        score(results, artist, album, title)
+            ?: if (album != null) {
+                // Último recurso: MusicBrainz / Cover Art Archive (discos poco conocidos).
+                val mb = musicBrainz("releasegroup:\"${album.replace("\"", "")}\" AND artist:\"${artist.replace("\"", "")}\"", limit = 5)
+                score(mb, artist, album, title)
+            } else null
+    }
+
+    private fun score(results: List<CoverCandidate>, artist: String, album: String?, title: String): CoverCandidate? =
         results.map { c ->
             val a = similarity(artist, c.artist)
             val t = if (album != null) similarity(album, c.album) else similarity(title, c.track)
@@ -104,6 +120,35 @@ object CoverSearch {
             .filter { it.score >= 0.6f }
             // iTunes primero a igualdad (mayor resolución).
             .maxWithOrNull(compareBy<CoverCandidate> { it.score }.thenBy { if (it.source == "iTunes") 1 else 0 })
+
+    /** Grupos de lanzamiento de MusicBrainz con portada en Cover Art Archive. */
+    private suspend fun musicBrainz(query: String, limit: Int): List<CoverCandidate> {
+        val o = mbLock.withLock {
+            val wait = 1100 - (System.currentTimeMillis() - mbLast)
+            if (wait > 0) delay(wait)
+            mbLast = System.currentTimeMillis()
+            Http.json("https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=$limit&query=${enc(query)}", ua = Http.CONTACT_UA)
+        } ?: return emptyList()
+        val arr = o.optJSONArray("release-groups") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val r = arr.getJSONObject(i)
+            val id = r.optString("id").ifBlank { return@mapNotNull null }
+            val credit = r.optJSONArray("artist-credit")
+            val artist = buildString {
+                if (credit != null) for (k in 0 until credit.length()) {
+                    val a = credit.getJSONObject(k)
+                    append(a.optString("name")); append(a.optString("joinphrase"))
+                }
+            }
+            CoverCandidate(
+                source = "Cover Art Archive",
+                imageUrl = "https://coverartarchive.org/release-group/$id/front",
+                thumbUrl = "https://coverartarchive.org/release-group/$id/front-250",
+                sizeLabel = "original",
+                album = r.optString("title"),
+                artist = artist,
+            )
+        }
     }
 
     private suspend fun itunes(term: String, entity: String): List<CoverCandidate> {
@@ -157,6 +202,7 @@ class CoverFixer(
     private val prefs: Prefs,
     private val net: NetworkMonitor,
     private val scope: CoroutineScope,
+    private val artistImages: ArtistImages,
 ) {
     /** Un grupo a arreglar: un álbum (o una canción suelta sin álbum). */
     data class Target(val key: String, val artist: String, val album: String?, val title: String, val songs: List<Song>, val resolution: Int)
@@ -164,8 +210,9 @@ class CoverFixer(
     sealed class State {
         data object Idle : State()
         data class Notice(val count: Int) : State()
-        data class Running(val done: Int, val total: Int, val fixed: Int) : State()
-        data class Finished(val fixed: Int, val notFound: Int, val message: String? = null) : State()
+        /** [artists] = arreglando fotos de artistas en vez de portadas. */
+        data class Running(val done: Int, val total: Int, val fixed: Int, val artists: Boolean = false) : State()
+        data class Finished(val fixed: Int, val notFound: Int, val message: String? = null, val artists: Boolean = false) : State()
     }
 
     private val _state = MutableStateFlow<State>(State.Idle)
@@ -235,19 +282,45 @@ class CoverFixer(
         job?.cancel()
     }
 
+    private val _busy = MutableStateFlow(false)
+    /** true mientras hay una búsqueda masiva en curso. */
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    private fun launchJob(block: suspend CoroutineScope.() -> Unit): Job {
+        _busy.value = true
+        startService()
+        return scope.launch {
+            try { block() } finally {
+                (_state.value as? State.Running)?.let { r ->
+                    _state.value = State.Finished(r.fixed, 0, "Detenido: ${r.fixed} mejoradas", artists = r.artists)
+                }
+                _busy.value = false
+            }
+        }
+    }
+
+    /** Muestra la notificación de progreso (sigue aunque se cierre la app). */
+    private fun startService() {
+        runCatching {
+            androidx.core.content.ContextCompat.startForegroundService(
+                context, android.content.Intent(context, com.musicdelux.player.playback.CoverFixService::class.java),
+            )
+        }
+    }
+
     /** Busca y descarga portadas para todo lo detectado. */
     fun fixAll() {
         if (job?.isActive == true) return
-        job = scope.launch {
+        job = launchJob {
             if (!net.coversAllowed(bulk = true)) {
                 _state.value = State.Finished(0, 0, noNetworkMessage())
-                return@launch
+                return@launchJob
             }
             if (pending.isEmpty()) detect()
             val targets = pending
             if (targets.isEmpty()) {
                 _state.value = State.Finished(0, 0, "Todas tus portadas ya están en buena calidad")
-                return@launch
+                return@launchJob
             }
             var fixed = 0
             var missing = 0
@@ -259,7 +332,7 @@ class CoverFixer(
                     _state.value = State.Finished(fixed, missing, "Se detuvo: ${noNetworkMessage().lowercase()}")
                     store.edit().putStringSet("not_found", skip).apply()
                     pending = targets.drop(i)
-                    return@launch
+                    return@launchJob
                 }
                 if (applyBest(t)) fixed++ else { missing++; skip += t.key }
                 _state.value = State.Running(i + 1, targets.size, fixed)
@@ -267,6 +340,53 @@ class CoverFixer(
             store.edit().putStringSet("not_found", skip).apply()
             pending = emptyList()
             _state.value = State.Finished(fixed, missing)
+        }
+    }
+
+    /**
+     * "Arreglar fotos de artistas de todo": a los artistas sin foto propia les pone la de Deezer
+     * que coincida casi exactamente con el nombre.
+     */
+    fun fixArtists() {
+        if (job?.isActive == true) return
+        job = launchJob {
+            if (!net.coversAllowed(bulk = true)) {
+                _state.value = State.Finished(0, 0, noNetworkMessage(), artists = true)
+                return@launchJob
+            }
+            val skip = store.getStringSet("artist_not_found", emptySet())!!.toMutableSet()
+            val names = repo.songs.value
+                .flatMap { s -> s.displayArtist.split(Regex("""\s*(,|;|&| feat\.? | ft\.? )\s*""", RegexOption.IGNORE_CASE)) }
+                .map { it.trim() }
+                .filter { it.isNotBlank() && it != "<unknown>" && !it.equals("Artista desconocido", true) }
+                .distinctBy { artistImages.key(it) }
+                .filter { artistImages.pathOf(it) == null && artistImages.key(it) !in skip }
+            if (names.isEmpty()) {
+                _state.value = State.Finished(0, 0, "Todos tus artistas ya tienen foto", artists = true)
+                return@launchJob
+            }
+            var fixed = 0
+            var missing = 0
+            _state.value = State.Running(0, names.size, 0, artists = true)
+            for ((i, name) in names.withIndex()) {
+                if (!isActive) break
+                if (!net.coversAllowed(bulk = true)) {
+                    _state.value = State.Finished(fixed, missing, "Se detuvo: ${noNetworkMessage().lowercase()}", artists = true)
+                    store.edit().putStringSet("artist_not_found", skip).apply()
+                    return@launchJob
+                }
+                val best = ArtistImages.search(name)
+                    .map { it to CoverSearch.similarity(name, it.name) }
+                    .filter { it.second >= 0.9f }
+                    .maxWithOrNull(compareBy<Pair<ArtistCandidate, Float>> { it.second }.thenBy { it.first.fans })
+                    ?.first
+                val ok = best != null && (Http.bytes(best.imageUrl) ?: Http.bytes(best.thumbUrl))
+                    ?.let { artistImages.setFromBytes(name, it, minPx = 200) } != null
+                if (ok) fixed++ else { missing++; skip += artistImages.key(name) }
+                _state.value = State.Running(i + 1, names.size, fixed, artists = true)
+            }
+            store.edit().putStringSet("artist_not_found", skip).apply()
+            _state.value = State.Finished(fixed, missing, artists = true)
         }
     }
 

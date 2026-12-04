@@ -67,6 +67,42 @@ class Prefs(context: Context) {
     /** Tema sólido de la app (fondo, superficies y textos). Ver [com.musicdelux.player.ui.theme.AppThemes]. */
     private val _theme = MutableStateFlow(sp.getString("theme", null) ?: if (sp.getBoolean("amoled", false)) "amoled" else "dark")
     val theme: StateFlow<String> = _theme.asStateFlow()
+    /** Reproducción sin fin: al llegar a la última canción se añaden otras parecidas. */
+    private val _endless = MutableStateFlow(sp.getBoolean("endless", false))
+    val endless: StateFlow<Boolean> = _endless.asStateFlow()
+    fun setEndless(v: Boolean) { _endless.value = v; sp.edit().putBoolean("endless", v).apply() }
+
+    /** Ecualizador automático: cada canción usa el preset de su género (sin cambiar el que elegiste). */
+    private val _eqByGenre = MutableStateFlow(sp.getBoolean("eq_by_genre", false))
+    val eqByGenre: StateFlow<Boolean> = _eqByGenre.asStateFlow()
+    fun setEqByGenre(v: Boolean) { _eqByGenre.value = v; sp.edit().putBoolean("eq_by_genre", v).apply() }
+
+    /** Pantalla de bloqueo propia (portada grande y letra) al apagar la pantalla mientras suena música. */
+    private val _lockScreen = MutableStateFlow(sp.getBoolean("lock_screen", false))
+    val lockScreen: StateFlow<Boolean> = _lockScreen.asStateFlow()
+    fun setLockScreen(v: Boolean) { _lockScreen.value = v; sp.edit().putBoolean("lock_screen", v).apply() }
+
+    /** Tema automático: "fixed" (el elegido), "system" (claro/oscuro del teléfono) o "schedule" (por hora). */
+    private val _themeMode = MutableStateFlow(sp.getString("theme_mode", "fixed")!!)
+    val themeMode: StateFlow<String> = _themeMode.asStateFlow()
+    fun setThemeMode(v: String) { _themeMode.value = v; sp.edit().putString("theme_mode", v).apply() }
+    /** Temas que usa el modo automático de día (claro) y de noche (oscuro). */
+    private val _themeLight = MutableStateFlow(sp.getString("theme_light", "light")!!)
+    val themeLight: StateFlow<String> = _themeLight.asStateFlow()
+    fun setThemeLight(v: String) { _themeLight.value = v; sp.edit().putString("theme_light", v).apply() }
+    private val _themeDark = MutableStateFlow(sp.getString("theme_dark", "dark")!!)
+    val themeDark: StateFlow<String> = _themeDark.asStateFlow()
+    fun setThemeDark(v: String) { _themeDark.value = v; sp.edit().putString("theme_dark", v).apply() }
+    /** Horario del modo "por hora": claro desde [dayStart] hasta [dayEnd] (horas 0..23). */
+    private val _dayStart = MutableStateFlow(sp.getInt("theme_day_start", 7))
+    val dayStart: StateFlow<Int> = _dayStart.asStateFlow()
+    private val _dayEnd = MutableStateFlow(sp.getInt("theme_day_end", 19))
+    val dayEnd: StateFlow<Int> = _dayEnd.asStateFlow()
+    fun setDayHours(start: Int, end: Int) {
+        _dayStart.value = start; _dayEnd.value = end
+        sp.edit().putInt("theme_day_start", start).putInt("theme_day_end", end).apply()
+    }
+
     fun setTheme(v: String) {
         _theme.value = v; sp.edit().putString("theme", v).apply()
     }
@@ -79,6 +115,12 @@ class Prefs(context: Context) {
     private val _widgetCover = boolFlow("widget_cover", true)
     val widgetCover: StateFlow<Boolean> = _widgetCover.asStateFlow()
     fun setWidgetCover(v: Boolean) = setBool(_widgetCover, "widget_cover", v)
+
+    // ---- En línea (letras) ----
+    /** Buscar en LRCLIB la letra de las canciones que no tienen (se guarda en el teléfono). */
+    private val _onlineLyrics = boolFlow("online_lyrics", true)
+    val onlineLyrics: StateFlow<Boolean> = _onlineLyrics.asStateFlow()
+    fun setOnlineLyrics(v: Boolean) = setBool(_onlineLyrics, "online_lyrics", v)
 
     // ---- En línea (portadas) ----
     /** Buscar portadas en iTunes/Deezer y permitir el navegador. Solo se conecta cuando hace falta. */

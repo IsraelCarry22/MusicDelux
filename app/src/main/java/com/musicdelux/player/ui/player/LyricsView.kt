@@ -5,6 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,9 +57,16 @@ fun LyricsView(song: Song, position: Long, modifier: Modifier = Modifier) {
     val actions = com.musicdelux.player.ui.components.LocalActions.current
     val lyricsVersion by c.lyrics.version.collectAsState()
 
+    var searching by remember(song.id) { mutableStateOf(false) }
     LaunchedEffect(song.id, lyricsVersion) {
         lyrics = c.lyrics.load(song)
         loaded = true
+        // Sin letra en el teléfono: se busca en LRCLIB (si hay red y la opción está activa).
+        if (lyrics == null && c.lyrics.canFetch(song)) {
+            searching = true
+            lyrics = c.lyrics.fetchOnline(song) ?: c.lyrics.load(song)
+            searching = false
+        }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { lyrics = c.lyrics.importFrom(song, uri) }
@@ -66,6 +76,13 @@ fun LyricsView(song: Song, position: Long, modifier: Modifier = Modifier) {
         val l = lyrics
         when {
             !loaded -> Unit
+            searching && l == null -> Column(
+                Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                androidx.compose.material3.CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp)
+                Spacer(Modifier.height(12.dp))
+                Text("Buscando la letra en línea…", color = Color.White.copy(alpha = 0.8f))
+            }
             l == null -> Column(
                 Modifier.fillMaxSize().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -88,7 +105,7 @@ fun LyricsView(song: Song, position: Long, modifier: Modifier = Modifier) {
                     actions.openWeb(com.musicdelux.player.ui.web.WebRequest.lyrics(song))
                 }
             }
-            else -> SyncedLyrics(l, position, onSeek = c.player::seekTo, onDelete = {
+            else -> SyncedLyrics(song, l, position, onSeek = c.player::seekTo, onDelete = {
                 scope.launch { c.lyrics.delete(song); lyrics = c.lyrics.load(song) }
             })
         }
@@ -103,16 +120,28 @@ fun LyricsView(song: Song, position: Long, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics, position: Long, onSeek: (Long) -> Unit, onDelete: () -> Unit) {
+private fun SyncedLyrics(song: Song, lyrics: Lyrics, position: Long, onSeek: (Long) -> Unit, onDelete: () -> Unit) {
+    val c = LocalContainer.current
+    val scope = rememberCoroutineScope()
+    val actions = com.musicdelux.player.ui.components.LocalActions.current
     val state = rememberLazyListState()
-    val active = if (lyrics.synced) lyrics.lines.indexOfLast { it.timeMs <= position + 250 } else -1
+    val offsetVersion by c.lyrics.offsetVersion.collectAsState()
+    val offset = remember(song.id, offsetVersion) { c.lyrics.offset(song.id) }
+    val active = if (lyrics.synced) lyrics.lines.indexOfLast { it.timeMs <= position + offset + 250 } else -1
+    // Traducción (se guarda en el teléfono la primera vez).
+    var translation by remember(song.id, lyrics) { mutableStateOf<List<String>?>(null) }
+    var showTranslation by remember(song.id) { mutableStateOf(false) }
+    var translating by remember { mutableStateOf(false) }
+    LaunchedEffect(song.id, lyrics) {
+        translation = c.lyrics.savedTranslation(song)?.takeIf { it.size == lyrics.lines.size }
+    }
 
     LaunchedEffect(active) {
         if (active >= 0 && !state.isScrollInProgress) state.animateScrollToItem((active - 2).coerceAtLeast(0))
     }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 24.dp)) {
+        LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 24.dp, bottom = 64.dp)) {
             itemsIndexed(lyrics.lines) { i, line ->
                 val isActive = i == active
                 val color by animateColorAsState(
@@ -122,17 +151,25 @@ private fun SyncedLyrics(lyrics: Lyrics, position: Long, onSeek: (Long) -> Unit,
                         else -> Color.White.copy(alpha = 0.38f)
                     }, label = "lyric",
                 )
-                Text(
-                    line.text.ifBlank { "♪" },
-                    color = color,
-                    fontSize = if (lyrics.synced) 24.sp else 18.sp,
-                    lineHeight = if (lyrics.synced) 30.sp else 26.sp,
-                    fontWeight = if (lyrics.synced) FontWeight.Bold else FontWeight.Medium,
-                    modifier = Modifier
+                Column(
+                    Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = lyrics.synced) { onSeek(line.timeMs) }
+                        .clickable(enabled = lyrics.synced) { onSeek((line.timeMs - offset).coerceAtLeast(0)) }
                         .padding(vertical = if (lyrics.synced) 10.dp else 3.dp),
-                )
+                ) {
+                    Text(
+                        line.text.ifBlank { "♪" },
+                        color = color,
+                        fontSize = if (lyrics.synced) 24.sp else 18.sp,
+                        lineHeight = if (lyrics.synced) 30.sp else 26.sp,
+                        fontWeight = if (lyrics.synced) FontWeight.Bold else FontWeight.Medium,
+                    )
+                    val tr = translation?.getOrNull(i)
+                    if (showTranslation && !tr.isNullOrBlank() && tr != line.text) {
+                        Text(tr, color = color.copy(alpha = color.alpha * 0.75f), fontSize = if (lyrics.synced) 16.sp else 14.sp,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
             }
             item {
                 Text(
@@ -147,10 +184,49 @@ private fun SyncedLyrics(lyrics: Lyrics, position: Long, onSeek: (Long) -> Unit,
                 Icon(Md.Headphones, "Modo karaoke", tint = Color.White.copy(alpha = 0.75f))
             }
         }
-        if (lyrics.source == "Guardada en la app") {
+        // Barra inferior: traducir y ajustar la sincronía.
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 4.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LyricChip(if (translating) "Traduciendo…" else if (showTranslation) "Ocultar traducción" else "Traducir", showTranslation) {
+                if (translating) return@LyricChip
+                if (translation != null) { showTranslation = !showTranslation; return@LyricChip }
+                translating = true
+                scope.launch {
+                    translation = c.lyrics.translate(song, lyrics.lines.map { it.text })
+                    translating = false
+                    if (translation != null) showTranslation = true
+                    else actions.feedback("No se pudo traducir (sin conexión o se acabó el cupo diario)", Md.Error)
+                }
+            }
+            if (lyrics.synced) {
+                Spacer(Modifier.width(8.dp))
+                LyricChip("−0.5 s", false) { c.lyrics.setOffset(song.id, offset - 500) }
+                Text(
+                    if (offset == 0L) "Sincronía" else "%+.1f s".format(offset / 1000f),
+                    color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 6.dp).clickable { c.lyrics.setOffset(song.id, 0) },
+                )
+                LyricChip("+0.5 s", false) { c.lyrics.setOffset(song.id, offset + 500) }
+            }
+        }
+        if (lyrics.source.contains("en la app")) {
             IconButton(onClick = onDelete, modifier = Modifier.align(Alignment.TopEnd)) {
                 Icon(Md.Delete, "Borrar letra guardada", tint = Color.White.copy(alpha = 0.6f))
             }
         }
     }
+}
+
+@Composable
+private fun LyricChip(text: String, active: Boolean, onClick: () -> Unit) {
+    Text(
+        text,
+        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .background(if (active) Color.White.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.12f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+    )
 }

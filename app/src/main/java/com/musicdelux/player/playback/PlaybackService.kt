@@ -126,6 +126,9 @@ class PlaybackService : MediaLibraryService() {
         effects.attach(audioSession)
 
         listOf(active, standby).forEach { it.addListener(listenerFor(it)) }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
 
         val openApp = PendingIntent.getActivity(
             this, 0,
@@ -315,6 +318,10 @@ class PlaybackService : MediaLibraryService() {
             lastRecordedId = null
             if (player.playWhenReady) recordCurrent(player)
             saveQueue(player)
+            extendIfEnding(player)
+            val song = mediaItem?.mediaId?.toLongOrNull()?.let { container.repository.song(it) }
+            container.effects.applyGenre(song?.genre)
+            applySongMemory(player, song, reason)
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                 // Salto manual: termina cualquier fundido y entra con una apertura suave.
                 finishCrossfade()
@@ -322,9 +329,21 @@ class PlaybackService : MediaLibraryService() {
             } else applyVolume() // transición sin pausas: ajusta la normalización de la nueva canción
         }
 
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (player !== active) return
+            // Al dejar una canción larga, se guarda dónde se quedó (o se olvida si terminó).
+            if (oldPosition.mediaItemIndex != newPosition.mediaItemIndex || oldPosition.mediaItem?.mediaId != newPosition.mediaItem?.mediaId) {
+                val id = oldPosition.mediaItem?.mediaId?.toLongOrNull() ?: return
+                val dur = container.repository.song(id)?.duration ?: return
+                val pos = if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) dur else oldPosition.positionMs
+                container.songMemory.savePosition(id, pos, dur)
+            }
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (player !== active) return
             if (isPlaying) recordCurrent(player) else {
+                saveCurrentPosition(player)
                 saveQueue(player)
                 if (!player.playWhenReady) finishCrossfade() // el usuario pausó durante el fundido
             }
@@ -333,6 +352,46 @@ class PlaybackService : MediaLibraryService() {
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             if (player === active) container.effects.attach(audioSessionId)
         }
+    }
+
+    // ---------------- Memoria por canción ----------------
+
+    /** Velocidad general (la que se usa cuando la canción no tiene una propia). */
+    private var generalParams: androidx.media3.common.PlaybackParameters? = null
+
+    private fun applySongMemory(p: ExoPlayer, song: com.musicdelux.player.data.Song?, reason: Int) {
+        val mem = container.songMemory
+        val own = song?.let { mem.speedOf(it.id) }
+        if (own != null) {
+            if (generalParams == null) generalParams = p.playbackParameters
+            p.playbackParameters = androidx.media3.common.PlaybackParameters(own.first, own.second)
+        } else generalParams?.let { p.playbackParameters = it; generalParams = null }
+
+        // Archivos largos: seguir donde se quedó.
+        if (song != null && mem.isLong(song.duration) && reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+            val pos = mem.positionOf(song.id)
+            if (pos > 0 && p.currentPosition < 5_000) p.seekTo(pos)
+        }
+    }
+
+    private fun saveCurrentPosition(p: Player) {
+        val id = p.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        val dur = container.repository.song(id)?.duration ?: return
+        container.songMemory.savePosition(id, p.currentPosition, dur)
+    }
+
+    // ---------------- Reproducción sin fin ----------------
+
+    /** Si suena la última de la cola (sin repetir), añade canciones parecidas para que no pare. */
+    private fun extendIfEnding(p: ExoPlayer) {
+        if (!container.prefs.endless.value) return
+        if (p.mediaItemCount == 0 || p.currentMediaItemIndex < p.mediaItemCount - 1) return
+        if (p.repeatMode != Player.REPEAT_MODE_OFF) return
+        val repo = container.repository
+        val current = p.currentMediaItem?.mediaId?.toLongOrNull()?.let { repo.song(it) } ?: return
+        val inQueue = (0 until p.mediaItemCount).mapNotNull { p.getMediaItemAt(it).mediaId.toLongOrNull() }.toSet()
+        val picks = com.musicdelux.player.data.Endless.pick(current, repo.songs.value, repo.playCounts.value, inQueue)
+        if (picks.isNotEmpty()) p.addMediaItems(picks.map { it.toMediaItem() })
     }
 
     // ---------------- Fundido cruzado ----------------
@@ -467,7 +526,22 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** Al apagar la pantalla con música sonando, abre la pantalla de bloqueo propia (si está activada). */
+    private val screenOff = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            if (!container.prefs.lockScreen.value || !active.isPlaying) return
+            if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(context)) return
+            runCatching {
+                startActivity(
+                    Intent(context, com.musicdelux.player.LockScreenActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS),
+                )
+            }
+        }
+    }
+
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screenOff) }
         if (::active.isInitialized && MusicWidget.hasWidgets(this)) {
             MusicWidget.refresh(this) { it.copy(playing = false) }
         }

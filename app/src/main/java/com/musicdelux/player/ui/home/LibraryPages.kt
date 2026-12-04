@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.musicdelux.player.data.SmartList
+import com.musicdelux.player.data.Folder
 import com.musicdelux.player.data.Song
 import com.musicdelux.player.ui.LocalContainer
 import com.musicdelux.player.ui.Routes
@@ -300,14 +302,58 @@ fun FoldersPage(filter: SongFilter, onFilter: (SongFilter) -> Unit) {
     }
     val index = remember(visible) { letterIndex(visible, 2) { it.name } }
     val state = rememberLazyListState()
+    var tree by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(setOf<String>()) }
+    val nodes = remember(visible, expanded, tree) { if (tree) flattenTree(buildFolderTree(visible), expanded) else emptyList() }
     if (folders.isEmpty()) { NoMusic(); return }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = listBottom) {
-            item { CountHeader("${visible.size} carpetas" + if (hidden.isNotEmpty()) " · ${hidden.size} ocultas" else "") }
+            item {
+                CountHeader("${visible.size} carpetas" + if (hidden.isNotEmpty()) " · ${hidden.size} ocultas" else "") {
+                    IconButton(onClick = { tree = !tree }) {
+                        Icon(if (tree) Md.ViewList else Md.AccountTree, if (tree) "Ver como lista" else "Ver como árbol", tint = Palette.TextSecondary)
+                    }
+                }
+            }
             item { FilterBar(songs, filter, onFilter) }
             if (visible.isEmpty()) item { NoMatches { onFilter(SongFilter()) } }
-            items(visible, key = { it.path }) { f ->
+            if (tree) items(nodes, key = { "t:" + it.node.path }) { (n, depth) ->
+                val hasChildren = n.children.isNotEmpty()
+                val open = n.path in expanded
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable {
+                            if (hasChildren) expanded = if (open) expanded - n.path else expanded + n.path
+                            else actions.navigate(Routes.folder(n.path))
+                        }
+                        .padding(start = 8.dp + 18.dp * depth, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                        if (hasChildren) Icon(if (open) Md.KeyboardArrowDown else Md.KeyboardArrowRight, null, tint = Palette.TextSecondary, modifier = Modifier.size(20.dp))
+                    }
+                    Icon(Md.Folder, null, tint = if (n.own != null) Palette.Accent else Palette.TextSecondary, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(n.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            songsLabel(n.total.size) + if (n.own != null && hasChildren) " · ${n.own?.songs?.size} aquí" else "",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary,
+                        )
+                    }
+                    if (n.own != null && hasChildren) IconButton(onClick = { actions.navigate(Routes.folder(n.path)) }) {
+                        Icon(Md.Forward, "Abrir carpeta", tint = Palette.TextSecondary)
+                    }
+                    IconButton(onClick = {
+                        actions.showCollectionMenu(
+                            n.name, n.total,
+                            if (n.own != null) listOf(MenuAction("Ocultar carpeta", Md.VisibilityOff) { c.prefs.setFolderHidden(n.path, true) }) else emptyList(),
+                        )
+                    }) { Icon(Md.MoreVert, "Opciones", tint = Palette.TextSecondary) }
+                }
+            }
+            if (!tree) items(visible, key = { it.path }) { f ->
                 CollectionRow(
                     f.name, "${songsLabel(f.songs.size)} · ${f.path}",
                     leading = { IconTile(Md.Folder, Palette.Accent, Color.Transparent) },
@@ -321,8 +367,69 @@ fun FoldersPage(filter: SongFilter, onFilter: (SongFilter) -> Unit) {
                 )
             }
         }
-        AlphabetScroller(state, index)
+        if (!tree) AlphabetScroller(state, index)
     }
+}
+
+/** Nodo del árbol de carpetas: [own] es la carpeta con música en esa ruta (si la hay). */
+private class FolderNode(val path: String, val name: String) {
+    var own: Folder? = null
+    val children = sortedMapOf<String, FolderNode>(String.CASE_INSENSITIVE_ORDER)
+    /** Todas las canciones de esta carpeta y sus subcarpetas. */
+    val total: List<Song> by lazy { (own?.songs.orEmpty()) + children.values.flatMap { it.total } }
+}
+
+private data class TreeRow(val node: FolderNode, val depth: Int)
+
+/** Arma el árbol desde la carpeta común (p. ej. /storage/emulated/0) y junta las cadenas de una sola hija. */
+private fun buildFolderTree(folders: List<Folder>): List<FolderNode> {
+    if (folders.isEmpty()) return emptyList()
+    val split = folders.map { it.path.trimEnd('/').split('/').filter { p -> p.isNotEmpty() } }
+    var common = split.first().size
+    for (p in split) {
+        var i = 0
+        while (i < common && i < p.size && p[i] == split.first()[i]) i++
+        common = i
+    }
+    // Que la raíz común no sea la propia carpeta de una sola entrada.
+    if (split.any { it.size == common }) common = (common - 1).coerceAtLeast(0)
+    val rootPath = "/" + split.first().take(common).joinToString("/")
+    val root = FolderNode(rootPath, "")
+    folders.forEachIndexed { idx, f ->
+        var node = root
+        var path = rootPath.trimEnd('/')
+        for (seg in split[idx].drop(common)) {
+            path += "/$seg"
+            node = node.children.getOrPut(seg) { FolderNode(path, seg) }
+        }
+        node.own = f
+    }
+    fun compact(n: FolderNode): FolderNode {
+        var cur = n
+        // "Música" → "Rock" sin canciones en medio se muestra como "Música/Rock".
+        while (cur.own == null && cur.children.size == 1) {
+            val only = cur.children.values.first()
+            val merged = FolderNode(only.path, if (cur.name.isEmpty()) only.name else cur.name + "/" + only.name)
+            merged.own = only.own
+            merged.children.putAll(only.children)
+            cur = merged
+        }
+        val out = FolderNode(cur.path, cur.name)
+        out.own = cur.own
+        cur.children.forEach { (k, v) -> out.children[k] = compact(v) }
+        return out
+    }
+    return root.children.values.map(::compact)
+}
+
+private fun flattenTree(roots: List<FolderNode>, expanded: Set<String>): List<TreeRow> {
+    val out = ArrayList<TreeRow>()
+    fun walk(n: FolderNode, d: Int) {
+        out += TreeRow(n, d)
+        if (n.path in expanded) n.children.values.forEach { walk(it, d + 1) }
+    }
+    roots.forEach { walk(it, 0) }
+    return out
 }
 
 // ------------------------------- Álbumes / Artistas / Géneros -------------------------------

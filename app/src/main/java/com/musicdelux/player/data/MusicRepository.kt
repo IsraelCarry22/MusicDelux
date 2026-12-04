@@ -295,6 +295,9 @@ class MusicRepository(
 
     fun song(id: Long): Song? = byId.value[id]
 
+    /** Reproducciones desde [from], en vivo. */
+    fun eventsSince(from: Long) = dao.eventsSinceFlow(from)
+
     /** Todas las canciones (incluidas las de carpetas ocultas). */
     fun allSongsNow(): List<Song> = allSongs.value
 

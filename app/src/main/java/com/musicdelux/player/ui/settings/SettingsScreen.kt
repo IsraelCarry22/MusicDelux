@@ -82,6 +82,8 @@ fun SettingsScreen() {
     val hidden by c.prefs.hiddenFolders.collectAsStateWithLifecycle()
     val vinyl by c.prefs.vinylMode.collectAsStateWithLifecycle()
     val crossfade by c.prefs.crossfadeSec.collectAsStateWithLifecycle()
+    val endless by c.prefs.endless.collectAsStateWithLifecycle()
+    val lockScreen by c.prefs.lockScreen.collectAsStateWithLifecycle()
     var durDialog by remember { mutableStateOf(false) }
     var hiddenDialog by remember { mutableStateOf(false) }
     var clearDialog by remember { mutableStateOf(false) }
@@ -93,17 +95,35 @@ fun SettingsScreen() {
     val skipSilence by c.prefs.skipSilence.collectAsStateWithLifecycle()
     val accent by c.prefs.accent.collectAsStateWithLifecycle()
     val themeKey by c.prefs.theme.collectAsStateWithLifecycle()
+    val themeMode by c.prefs.themeMode.collectAsStateWithLifecycle()
+    val themeLight by c.prefs.themeLight.collectAsStateWithLifecycle()
+    val themeDark by c.prefs.themeDark.collectAsStateWithLifecycle()
+    val dayStart by c.prefs.dayStart.collectAsStateWithLifecycle()
+    val dayEnd by c.prefs.dayEnd.collectAsStateWithLifecycle()
     val widgetCover by c.prefs.widgetCover.collectAsStateWithLifecycle()
     val byId by c.repository.songsById.collectAsStateWithLifecycle()
     val edited = byId.values.filter { it.editVersion > 0 }
     val scope = rememberCoroutineScope()
     val switchColors = SwitchDefaults.colors(checkedTrackColor = Palette.Accent)
     val context = LocalContext.current
+    /** Activa la pantalla de bloqueo; Android exige "Mostrar sobre otras apps" para poder abrirla. */
+    fun toggleLock(on: Boolean) {
+        c.prefs.setLockScreen(on)
+        if (on && !android.provider.Settings.canDrawOverlays(context)) {
+            actions.feedback("Permite «Mostrar sobre otras apps» para Music Delux", Md.Lock)
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)),
+                )
+            }
+        }
+    }
     val update by c.updater.state.collectAsStateWithLifecycle()
     val autoUpdate by c.prefs.autoUpdateCheck.collectAsStateWithLifecycle()
     var updateDialog by remember { mutableStateOf<Updater.Release?>(null) }
     val coversState by c.covers.state.collectAsStateWithLifecycle()
     val onlineCovers by c.prefs.onlineCovers.collectAsStateWithLifecycle()
+    val onlineLyrics by c.prefs.onlineLyrics.collectAsStateWithLifecycle()
     val coversWifi by c.prefs.coversWifiOnly.collectAsStateWithLifecycle()
     val online by c.network.online.collectAsStateWithLifecycle()
     var installWhenReady by remember { mutableStateOf(false) }
@@ -192,10 +212,13 @@ fun SettingsScreen() {
                 trailing = { Switch(autoUpdate, c.prefs::setAutoUpdate, colors = switchColors) }) { c.prefs.setAutoUpdate(!autoUpdate) }
 
             Header("En línea")
-            Item(Md.Image, "Portadas en línea", "Busca portadas en alta calidad en iTunes y Deezer solo cuando lo pidas",
+            Item(Md.Lyrics, "Letras en línea", "Si una canción no tiene letra, la busca en LRCLIB (sincronizada) y la guarda en el teléfono",
+                trailing = { Switch(onlineLyrics, c.prefs::setOnlineLyrics, colors = switchColors) }) { c.prefs.setOnlineLyrics(!onlineLyrics) }
+            Item(Md.Image, "Portadas en línea", "Busca portadas y fotos en alta calidad (iTunes, Deezer, MusicBrainz) solo cuando lo pidas",
                 trailing = { Switch(onlineCovers, c.prefs::setOnlineCovers, colors = switchColors) }) { c.prefs.setOnlineCovers(!onlineCovers) }
             if (onlineCovers) {
-                val cs = coversState
+                val all = coversState
+                val cs = all.takeUnless { (it is CoverFixer.State.Running && it.artists) || (it is CoverFixer.State.Finished && it.artists) }
                 Item(
                     Md.Refresh,
                     when (cs) {
@@ -216,6 +239,30 @@ fun SettingsScreen() {
                     LinearProgressIndicator(progress = { cs.done / cs.total.toFloat() }, color = Palette.Accent,
                         modifier = Modifier.fillMaxWidth().padding(start = 62.dp, end = 20.dp))
                 }
+                val ar = all.takeIf { (it is CoverFixer.State.Running && it.artists) || (it is CoverFixer.State.Finished && it.artists) }
+                Item(
+                    Md.Person,
+                    when (ar) {
+                        is CoverFixer.State.Running -> "Buscando fotos… ${ar.done}/${ar.total}"
+                        is CoverFixer.State.Finished -> if (ar.message != null) "Arreglar fotos de artistas de todo" else "Listo: ${ar.fixed} fotos nuevas"
+                        else -> "Arreglar fotos de artistas de todo"
+                    },
+                    when (ar) {
+                        is CoverFixer.State.Running -> "${ar.fixed} encontradas hasta ahora · toca para detener"
+                        is CoverFixer.State.Finished -> ar.message ?: if (ar.notFound > 0) "${ar.notFound} sin foto (puedes elegirla a mano)" else "Todo en orden"
+                        else -> "Pone foto (Deezer) a los artistas que no tienen una"
+                    },
+                ) {
+                    when {
+                        ar is CoverFixer.State.Running -> c.covers.cancel()
+                        all is CoverFixer.State.Running -> actions.feedback("Espera a que terminen las portadas", Md.Image)
+                        else -> c.covers.fixArtists()
+                    }
+                }
+                if (ar is CoverFixer.State.Running && ar.total > 0) {
+                    LinearProgressIndicator(progress = { ar.done / ar.total.toFloat() }, color = Palette.Accent,
+                        modifier = Modifier.fillMaxWidth().padding(start = 62.dp, end = 20.dp))
+                }
                 Item(Md.WifiOff, "Solo con Wi‑Fi", "\"Arreglar portadas de todo\" no gasta tus datos móviles",
                     trailing = { Switch(coversWifi, c.prefs::setCoversWifiOnly, colors = switchColors) }) { c.prefs.setCoversWifiOnly(!coversWifi) }
             }
@@ -229,6 +276,12 @@ fun SettingsScreen() {
             Item(Md.Album, "Estilo vinilo", "Muestra la portada como un disco girando", trailing = {
                 Switch(vinyl, c.prefs::setVinyl, colors = SwitchDefaults.colors(checkedTrackColor = Palette.Accent))
             }) { c.prefs.setVinyl(!vinyl) }
+            Item(Md.Lock, "Pantalla de bloqueo propia",
+                if (lockScreen && !android.provider.Settings.canDrawOverlays(context)) "Falta el permiso «Mostrar sobre otras apps» · toca para darlo"
+                else "Portada grande y la letra al apagar la pantalla mientras suena música",
+                trailing = { Switch(lockScreen, { on -> toggleLock(on) }, colors = switchColors) }) { toggleLock(!lockScreen) }
+            Item(Md.AllInclusive, "Reproducción sin fin", "Al terminar la cola sigue con canciones parecidas (artista, género, tus favoritas)",
+                trailing = { Switch(endless, c.prefs::setEndless, colors = switchColors) }) { c.prefs.setEndless(!endless) }
             Item(Md.Shuffle, "Fundido entre canciones",
                 if (crossfade == 0) "Desactivado" else "$crossfade s: la canción se desvanece mientras entra la siguiente") {}
             Slider(
@@ -265,9 +318,42 @@ fun SettingsScreen() {
 
             Header("Apariencia")
             Text("Tema", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, top = 6.dp))
-            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(com.musicdelux.player.ui.theme.AppThemes.list) { t ->
-                    ThemeSwatch(t, themeKey == t.key) { c.prefs.setTheme(t.key) }
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("fixed" to "Fijo", "system" to "Del sistema", "schedule" to "Por hora").forEach { (k, label) ->
+                    val on = themeMode == k
+                    Text(
+                        label,
+                        Modifier.clip(RoundedCornerShape(50)).background(if (on) Palette.Accent else Palette.SurfaceHigh)
+                            .clickable { c.prefs.setThemeMode(k) }.padding(horizontal = 14.dp, vertical = 7.dp),
+                        color = if (on) androidx.compose.ui.graphics.Color.White else Palette.TextPrimary,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+            val allThemes = com.musicdelux.player.ui.theme.AppThemes.list
+            if (themeMode == "fixed") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(allThemes) { t ->
+                        ThemeSwatch(t, themeKey == t.key) { c.prefs.setTheme(t.key) }
+                    }
+                }
+            } else {
+                if (themeMode == "schedule") {
+                    Item(Md.Timer, "Horario", "Claro de ${dayStart}:00 a ${dayEnd}:00 · oscuro el resto") {}
+                    Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Día desde", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                        HourStepper(dayStart) { c.prefs.setDayHours(it, dayEnd) }
+                        Text("hasta", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                        HourStepper(dayEnd) { c.prefs.setDayHours(dayStart, it) }
+                    }
+                }
+                Text("De día", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(allThemes.filter { it.light }) { t -> ThemeSwatch(t, themeLight == t.key) { c.prefs.setThemeLight(t.key) } }
+                }
+                Text("De noche", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 20.dp))
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(allThemes.filter { !it.light }) { t -> ThemeSwatch(t, themeDark == t.key) { c.prefs.setThemeDark(t.key) } }
                 }
             }
             Text(
@@ -401,6 +487,19 @@ private fun Item(icon: ImageVector, title: String, subtitle: String, trailing: (
             Text(subtitle, style = MaterialTheme.typography.bodyMedium)
         }
         trailing?.invoke()
+    }
+}
+
+/** Selector de hora: − 07:00 + */
+@Composable
+private fun HourStepper(value: Int, onChange: (Int) -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Palette.SurfaceHigh),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("−", Modifier.clickable { onChange((value + 23) % 24) }.padding(horizontal = 12.dp, vertical = 6.dp))
+        Text("%02d:00".format(value), style = MaterialTheme.typography.labelLarge)
+        Text("+", Modifier.clickable { onChange((value + 1) % 24) }.padding(horizontal = 12.dp, vertical = 6.dp))
     }
 }
 

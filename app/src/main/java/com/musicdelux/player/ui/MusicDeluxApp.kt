@@ -248,6 +248,11 @@ fun MusicDeluxApp(container: AppContainer) {
         }
     }
 
+    // Letra de la canción que suena: si no tiene, se busca en LRCLIB en segundo plano (solo con red).
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        container.player.currentSong.collect { s -> if (s != null) container.lyrics.prefetch(s) }
+    }
+
     // Al reproducir una canción desde la app se abre la pantalla del reproductor.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         container.player.openRequests.collect { karaoke = false; playerOpen = true }
@@ -338,6 +343,7 @@ fun MusicDeluxApp(container: AppContainer) {
             )
         }
         rulesEditor?.let { id -> RulePlaylistEditor(id.takeIf { it > 0 }) { rulesEditor = null } }
+        IncomingHandler()
         when (tool) {
             "speed" -> SpeedSheet { tool = null }
             "timer" -> SleepTimerSheet { tool = null }

@@ -12,6 +12,34 @@ Descarga el APK de cada versión en [Releases](../../releases). Para actualizar,
 - **Siguiente / anterior siempre reproduce**, aunque la música estuviera en pausa.
 - **Notificación**: la barra de tiempo ya no se encoge unos segundos al cambiar de canción.
 
+**Letras**
+- **Letras automáticas (LRCLIB)**: si una canción no tiene letra, se busca sincronizada en línea y se guarda en el teléfono.
+- **Ajustar sincronización** ±0,5 s por canción, y **traducir la letra** al español (debajo de cada línea).
+
+**Portadas y fotos**
+- **MusicBrainz / Cover Art Archive** como tercera fuente de portadas (ideal para discos poco conocidos).
+- **Arreglar fotos de artistas de todo**: pone foto a los artistas que no tienen.
+- Las búsquedas masivas **siguen aunque cierres la app**, con una notificación de progreso (y botón Detener).
+
+**Etiquetas y artistas**
+- **Autocompletar / reconocer en línea** al editar etiquetas: busca por título o por el nombre del archivo y rellena título, artista, álbum, género, año y pista con un toque.
+- **Biografía (Wikipedia) y artistas similares** en la página del artista; los que ya tienes se marcan y se pueden abrir.
+
+**Reproducción**
+- **Desliza una canción de la cola** a un lado para quitarla.
+- **Reproducción sin fin**: al acabar la cola sigue con canciones parecidas.
+- **Ecualizador automático por género** (rock, pop, reguetón, jazz…), sin cambiar el que elegiste.
+- **Velocidad por canción** ("Recordar para esta canción") y **los archivos largos** (más de 20 min) siguen donde te quedaste.
+- **Pantalla de bloqueo propia** (opcional): portada grande, la letra que suena y controles.
+
+**Más**
+- **Tema automático**: según el sistema o por horario (claro de día, oscuro de noche).
+- **Compartir a Music Delux**: una imagen (portada o foto del artista) o un texto (letra) desde otra app.
+- **Accesos directos** del icono: Continuar, Todo en aleatorio y Favoritas.
+- **Tu semana en vivo**: tiempo escuchado por día, canción y artista de la semana.
+- **Carpetas en árbol** además de la lista.
+- El **respaldo** ahora incluye las fotos de artistas y los ajustes de sincronización de letras.
+
 <!-- v0.8.3 -->
 ## v0.8.3 — Ajuste de widgets
 

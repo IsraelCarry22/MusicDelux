@@ -29,7 +29,9 @@ class BackupManager(
     db: AppDatabase,
     private val repo: MusicRepository,
     private val prefs: Prefs,
+    private val artistImages: ArtistImages,
 ) {
+    private val offsets get() = context.getSharedPreferences("lyrics_offset", Context.MODE_PRIVATE)
     private val dao = db.dao()
     private val lyricsDir get() = File(context.filesDir, "lyrics")
     private val coversDir get() = File(context.filesDir, "covers").apply { mkdirs() }
@@ -117,6 +119,24 @@ class BackupManager(
                 touched += id
             }
             json.put("lyrics", lyrics)
+
+            // Ajuste de sincronización de letras por canción.
+            json.put("lyricsOffsets", JSONArray().apply {
+                offsets.all.forEach { (k, v) ->
+                    val s = k.toLongOrNull()?.let { byId[it] } ?: return@forEach
+                    (v as? Number)?.let { put(JSONObject().put("s", ref(s)).put("ms", it.toLong())) }
+                }
+            })
+
+            // Fotos de artistas elegidas por el usuario.
+            val artists = JSONArray()
+            artistImages.paths.value.forEach { (name, path) ->
+                val f = File(path).takeIf { it.exists() } ?: return@forEach
+                val entry = "artists/${f.name}"
+                zip.putNextEntry(ZipEntry(entry)); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
+                artists.put(JSONObject().put("name", name).put("file", entry))
+            }
+            json.put("artists", artists)
 
             zip.putNextEntry(ZipEntry("backup.json"))
             zip.write(json.toString().toByteArray())
@@ -242,6 +262,17 @@ class BackupManager(
             lyricsDir.mkdirs()
             File(lyricsDir, "$id.lrc").writeBytes(bytes)
             touched += id
+        }
+
+        json.optJSONArray("lyricsOffsets")?.let { arr ->
+            val e = offsets.edit()
+            arr.forEachObj { o -> resolve(o.optJSONObject("s"))?.let { e.putLong(it.toString(), o.optLong("ms")) } }
+            e.apply()
+        }
+
+        json.optJSONArray("artists")?.forEachObj { o ->
+            val bytes = files[o.optString("file")] ?: return@forEachObj
+            artistImages.setFromBytes(o.optString("name"), bytes, minPx = 1)
         }
 
         Summary(plCount, favCount, touched.size)

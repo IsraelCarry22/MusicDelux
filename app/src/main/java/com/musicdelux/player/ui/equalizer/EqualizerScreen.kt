@@ -84,6 +84,29 @@ fun EqualizerScreen() {
             )
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            val c = com.musicdelux.player.ui.LocalContainer.current
+            val byGenre by c.prefs.eqByGenre.collectAsStateWithLifecycle()
+            val auto by fx.autoPreset.collectAsStateWithLifecycle()
+            Row(
+                Modifier.fillMaxWidth().clickable { c.prefs.setEqByGenre(!byGenre); fx.refreshGenre() }.padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Automático por género", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        when {
+                            !byGenre -> "Cada canción usa el preset de su género (rock, pop, reguetón…)"
+                            auto != null -> "Ahora: ${AudioEffectsManager.PRESETS.firstOrNull { it.key == auto }?.name} · toca un preset para cambiarlo en esta canción"
+                            else -> "Esta canción usa tu ajuste (su género no tiene preset)"
+                        },
+                        fontSize = 12.sp, color = Palette.TextSecondary,
+                    )
+                }
+                Switch(
+                    checked = byGenre, onCheckedChange = { c.prefs.setEqByGenre(it); fx.refreshGenre() },
+                    colors = SwitchDefaults.colors(checkedTrackColor = Palette.Accent, checkedThumbColor = Color.White),
+                )
+            }
             // Presets en dos filas deslizables, como en el reproductor original.
             val all = listOf(AudioEffectsManager.CUSTOM to "Personalizado") + AudioEffectsManager.PRESETS.map { it.key to it.name }
             val half = (all.size + 1) / 2

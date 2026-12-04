@@ -167,6 +167,7 @@ fun DetailScreen(type: String, key: String) {
     val animatedTint by animateColorAsState(tint, label = "tint")
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to animatedTint.copy(alpha = 0.85f), 0.45f to Palette.Background))) {
+        val artistInfo = if (type == "artist") rememberArtistInfo(key) else null
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(end = if (index.isEmpty()) 0.dp else 22.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -225,6 +226,7 @@ fun DetailScreen(type: String, key: String) {
                     Spacer(Modifier.height(8.dp))
                 }
             }
+            if (type == "artist" && artistInfo?.bio != null) item { ArtistBio(artistInfo) }
             item {
                 if (data.songs.size > 1) FilterBar(data.songs, filter, { filter = it }, dims, leading = {
                     Box {
@@ -270,6 +272,7 @@ fun DetailScreen(type: String, key: String) {
                     },
                 )
             }
+            if (type == "artist" && artistInfo != null) item { SimilarArtists(artistInfo) }
             item { Spacer(Modifier.height(24.dp)) }
         }
         AlphabetScroller(listState, index)

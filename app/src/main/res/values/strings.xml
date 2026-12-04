@@ -5,4 +5,10 @@
     <string name="widget_minimal_description">Minimalista: portada difuminada, título, artista y controles</string>
     <string name="widget_minimal_bar_description">Minimalista en barra: portada difuminada y controles</string>
     <string name="widget_square_description">Portada completa con reproducir y siguiente</string>
+    <string name="sc_resume">Continuar</string>
+    <string name="sc_resume_long">Continuar donde lo dejé</string>
+    <string name="sc_shuffle">Aleatorio</string>
+    <string name="sc_shuffle_long">Todo en aleatorio</string>
+    <string name="sc_favorites">Favoritas</string>
+    <string name="sc_favorites_long">Reproducir favoritas</string>
 </resources>

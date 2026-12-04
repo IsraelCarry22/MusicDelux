@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="resume" android:enabled="true" android:icon="@drawable/ic_sc_resume"
+        android:shortcutShortLabel="@string/sc_resume" android:shortcutLongLabel="@string/sc_resume_long">
+        <intent android:action="com.musicdelux.player.RESUME"
+            android:targetPackage="com.musicdelux.player" android:targetClass="com.musicdelux.player.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="shuffle_all" android:enabled="true" android:icon="@drawable/ic_sc_shuffle"
+        android:shortcutShortLabel="@string/sc_shuffle" android:shortcutLongLabel="@string/sc_shuffle_long">
+        <intent android:action="com.musicdelux.player.SHUFFLE_ALL"
+            android:targetPackage="com.musicdelux.player" android:targetClass="com.musicdelux.player.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="favorites" android:enabled="true" android:icon="@drawable/ic_sc_favorite"
+        android:shortcutShortLabel="@string/sc_favorites" android:shortcutLongLabel="@string/sc_favorites_long">
+        <intent android:action="com.musicdelux.player.FAVORITES"
+            android:targetPackage="com.musicdelux.player" android:targetClass="com.musicdelux.player.MainActivity" />
+    </shortcut>
+</shortcuts>

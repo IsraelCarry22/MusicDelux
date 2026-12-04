@@ -14,6 +14,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -161,7 +162,7 @@ fun QueueSheet(onDismiss: () -> Unit) {
                 }
             }
             Text(
-                "Mantén pulsada o arrastra una canción para cambiarla de lugar",
+                "Arrastra desde el asa para moverla · desliza a un lado para quitarla",
                 Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary,
             )
@@ -179,8 +180,37 @@ fun QueueSheet(onDismiss: () -> Unit) {
                             onDragCancel = ::endDrag,
                         )
                     }
+                    // Desliza a un lado para quitarla de la cola (la que suena no se puede quitar).
+                    val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+                        if (v == androidx.compose.material3.SwipeToDismissBoxValue.Settled || current) false else {
+                            val qi = serverEntries.indexOfFirst { it.key == e.key }
+                            if (qi >= 0) {
+                                entries = entries.filterNot { it.key == e.key }
+                                p.removeFromQueue(qi)
+                            }
+                            true
+                        }
+                    })
+                    androidx.compose.material3.SwipeToDismissBox(
+                        swipe,
+                        modifier = if (dragged) Modifier.zIndex(1f) else Modifier.animateItem(),
+                        enableDismissFromStartToEnd = !current && dragKey == null,
+                        enableDismissFromEndToStart = !current && dragKey == null,
+                        backgroundContent = {
+                            val toEnd = swipe.dismissDirection == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
+                            Row(
+                                Modifier.fillMaxSize().background(Palette.Accent.copy(alpha = 0.85f)).padding(horizontal = 24.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = if (toEnd) Arrangement.Start else Arrangement.End,
+                            ) {
+                                Icon(Md.Delete, null, tint = androidx.compose.ui.graphics.Color.White)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Quitar de la cola", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
+                            }
+                        },
+                    ) {
                     Row(
-                        (if (dragged) Modifier.zIndex(1f) else Modifier.animateItem())
+                        Modifier
                             .graphicsLayer { translationY = if (dragged) dragDelta else 0f }
                             .shadow(elevation, RoundedCornerShape(12.dp))
                             .fillMaxWidth()
@@ -220,6 +250,7 @@ fun QueueSheet(onDismiss: () -> Unit) {
                                 color = Palette.TextSecondary)
                         }
                         if (current) Icon(Md.GraphicEq, null, tint = Palette.Accent, modifier = Modifier.padding(horizontal = 6.dp))
+                    }
                     }
                 }
             }
@@ -270,11 +301,19 @@ fun SleepTimerSheet(onDismiss: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpeedSheet(onDismiss: () -> Unit) {
-    val p = LocalContainer.current.player
+    val container = LocalContainer.current
+    val p = container.player
     val params by p.playbackParameters.collectAsStateWithLifecycle()
+    val song by p.currentSong.collectAsStateWithLifecycle()
     var speed by remember { mutableFloatStateOf(params.speed) }
     var pitch by remember { mutableFloatStateOf(params.pitch) }
+    var keep by remember(song?.id) { mutableStateOf(song?.let { container.songMemory.speedOf(it.id) } != null) }
     val colors = SliderDefaults.colors(thumbColor = Palette.Accent, activeTrackColor = Palette.Accent)
+    // Si "Recordar para esta canción" está activo, cada cambio se guarda para ella.
+    LaunchedEffect(speed, pitch, keep, song?.id) {
+        val s = song ?: return@LaunchedEffect
+        if (keep) container.songMemory.setSpeed(s.id, speed, pitch) else container.songMemory.clearSpeed(s.id)
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Palette.Surface) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
@@ -287,6 +326,23 @@ fun SpeedSheet(onDismiss: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { speed = 1f; pitch = 1f; p.setPlaybackParameters(1f, 1f) }) { Text("Restablecer") }
                 TextButton(onClick = { pitch = speed; p.setPlaybackParameters(speed, speed) }) { Text("Tono = velocidad (efecto vinilo)") }
+            }
+            song?.let { s ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { keep = !keep }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(keep, { keep = it },
+                        colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = Palette.Accent))
+                    Column {
+                        Text("Recordar para esta canción")
+                        Text(
+                            if (container.songMemory.isLong(s.duration)) "\"${s.title}\" sonará siempre así · también se recuerda dónde te quedaste"
+                            else "\"${s.title}\" sonará siempre así; las demás, a velocidad normal",
+                            style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, maxLines = 2,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(16.dp))
         }

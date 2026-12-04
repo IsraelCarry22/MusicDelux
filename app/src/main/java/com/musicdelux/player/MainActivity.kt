@@ -20,7 +20,23 @@ import com.musicdelux.player.ui.MusicDeluxApp
 import com.musicdelux.player.ui.PermissionScreen
 import com.musicdelux.player.ui.theme.MusicDeluxTheme
 
+/** Intents que llegan a la app (compartir imagen/texto, accesos directos del icono). */
+object IncomingIntents {
+    val pending = kotlinx.coroutines.flow.MutableStateFlow<android.content.Intent?>(null)
+
+    fun offer(intent: android.content.Intent?) {
+        val a = intent?.action ?: return
+        if (a == android.content.Intent.ACTION_SEND || a.startsWith("com.musicdelux.player.")) pending.value = intent
+    }
+}
+
 class MainActivity : ComponentActivity() {
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        IncomingIntents.offer(intent)
+    }
 
     private val audioPermission =
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
@@ -36,6 +52,7 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         val container = (application as MusicApp).container
+        if (savedInstanceState == null) IncomingIntents.offer(intent)
 
         setContent {
             MusicDeluxTheme {

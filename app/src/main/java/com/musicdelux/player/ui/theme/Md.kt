@@ -63,6 +63,8 @@ object Md {
     val SkipPrevious by lazy { icon("Prev", fs("M18.5 6.3v11.4c0 .7-.8 1.1-1.4.7l-8.4-5.7c-.5-.4-.5-1.1 0-1.5l8.4-5.6c.6-.4 1.4 0 1.4.7Z"), s("M5.5 5.5v13")) }
     val Shuffle by lazy { icon("Shuffle", s("M16 4h4v4M4 19.5 20 4M20 16v4h-4M14.5 14.5 20 20M4 4.5l5 5")) }
     val Repeat by lazy { icon("Repeat", s("M17 3l3 3-3 3M4 11v-1a4 4 0 0 1 4-4h12M7 21l-3-3 3-3M20 13v1a4 4 0 0 1-4 4H4")) }
+    val AllInclusive by lazy { icon("Infinity", s("M12 12c-2-2.7-3.6-4-5.3-4a4 4 0 0 0 0 8c1.7 0 3.3-1.3 5.3-4zm0 0c2 2.7 3.6 4 5.3 4a4 4 0 0 0 0-8c-1.7 0-3.3 1.3-5.3 4z")) }
+    val Lock by lazy { icon("Lock", s("M7 11V8a5 5 0 0 1 10 0v3M6.5 11h11a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5v-6A1.5 1.5 0 0 1 6.5 11zM12 14.5v2.5")) }
     val RepeatOne by lazy { icon("RepeatOne", s("M17 3l3 3-3 3M4 11v-1a4 4 0 0 1 4-4h12M7 21l-3-3 3-3M20 13v1a4 4 0 0 1-4 4H4M11 10.8l1.3-.8v4.5")) }
     val Replay by lazy { icon("Replay", s("M3.5 4.5v4.5H8M3.9 9A8.5 8.5 0 1 1 3.6 14")) }
     val Refresh by lazy { icon("Refresh", s("M20.5 4.5v4.5H16M20.1 9A8.5 8.5 0 1 0 20.4 14")) }
@@ -99,6 +101,9 @@ object Md {
     val ArrowBack by lazy { icon("Back", s("M19 12H5M11 6l-6 6 6 6")) }
     val Forward by lazy { icon("Forward", s("M5 12h14M13 6l6 6-6 6")) }
     val KeyboardArrowDown by lazy { icon("Down", s("M6 9.5l6 6 6-6")) }
+    val KeyboardArrowRight by lazy { icon("Right", s("M9.5 6l6 6-6 6")) }
+    val AccountTree by lazy { icon("Tree", s("M4 4.5h6v4H4zM14 10h6v4h-6zM14 16.5h6v4h-6zM7 8.5V18.5h7M7 12h7")) }
+    val ViewList by lazy { icon("List", s("M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01")) }
     val KeyboardArrowUp by lazy { icon("Up", s("M6 14.5l6-6 6 6")) }
     val ArrowDropDown by lazy { icon("DropDown", fs("M8.5 10.5h7L12 14.5Z")) }
     val Language by lazy {
@@ -106,6 +111,7 @@ object Md {
     }
     val DragHandle by lazy { icon("DragHandle", s("M5 9h14M5 15h14")) }
     val Close by lazy { icon("Close", s("M6.5 6.5l11 11M17.5 6.5l-11 11")) }
+    val Check by lazy { icon("Check", s("M5 12.5l4.5 4.5L19 7.5")) }
     val Add by lazy { icon("Add", s("M12 5v14M5 12h14")) }
     val MoreHoriz by lazy { icon("More", f(circle(5.5f, 12f, 1.4f)), f(circle(12f, 12f, 1.4f)), f(circle(18.5f, 12f, 1.4f))) }
     val MoreVert by lazy { icon("MoreV", f(circle(12f, 5.5f, 1.4f)), f(circle(12f, 12f, 1.4f)), f(circle(12f, 18.5f, 1.4f))) }

@@ -54,12 +54,27 @@ class NetworkMonitor(context: Context, private val prefs: Prefs) {
 object Http {
     private const val UA = "MusicDelux/1.0 (Android; reproductor local)"
 
-    suspend fun json(url: String): JSONObject? = withContext(Dispatchers.IO) {
+    /** Identificación para MusicBrainz, que pide un contacto en el User-Agent. */
+    const val CONTACT_UA = "MusicDelux/0.9 ( https://github.com/IsraelCarry22/MusicDelux )"
+
+    suspend fun json(url: String, ua: String = UA): JSONObject? = withContext(Dispatchers.IO) {
+        runCatching {
+            val c = open(url, ua)
+            try {
+                if (c.responseCode != 200) return@runCatching null
+                JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            } finally {
+                c.disconnect()
+            }
+        }.getOrNull()
+    }
+
+    suspend fun jsonArray(url: String): org.json.JSONArray? = withContext(Dispatchers.IO) {
         runCatching {
             val c = open(url)
             try {
                 if (c.responseCode != 200) return@runCatching null
-                JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                org.json.JSONArray(c.inputStream.bufferedReader().use { it.readText() })
             } finally {
                 c.disconnect()
             }
@@ -93,8 +108,8 @@ object Http {
         }.getOrNull()
     }
 
-    private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
+    private fun open(url: String, ua: String = UA) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 6_000; readTimeout = 12_000; instanceFollowRedirects = true
-        setRequestProperty("User-Agent", UA)
+        setRequestProperty("User-Agent", ua)
     }
 }

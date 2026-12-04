@@ -202,6 +202,8 @@ class PlayerConnection(
     }
 
     fun pause() = withController { it.pause() }
+    /** Reanuda la cola guardada (acceso directo "Continuar"). */
+    fun resume() = withController { startPlaying(it) }
     /** Siguiente / anterior: siempre empieza a sonar, aunque estuviera en pausa. */
     fun next() = withController { c -> c.seekToNextMediaItem(); startPlaying(c) }
     fun previous() = withController { c -> c.seekToPrevious(); startPlaying(c) }

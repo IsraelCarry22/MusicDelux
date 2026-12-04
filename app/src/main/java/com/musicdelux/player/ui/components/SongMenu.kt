@@ -326,6 +326,15 @@ fun EditTagsSheet(song: Song, onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                TagLookup(song) { m ->
+                    title = m.title
+                    artist = m.artist
+                    if (m.album.isNotBlank()) album = m.album
+                    if (m.genre.isNotBlank()) genre = m.genre
+                    if (m.year > 0) year = m.year.toString()
+                    if (m.track > 0) track = m.track.toString()
+                    actions.feedback("Datos de ${m.source} aplicados · revisa y toca Guardar", Md.LocalOffer)
+                }
                 OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(artist, { artist = it }, label = { Text("Artista") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(album, { album = it }, label = { Text("Álbum") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
@@ -385,3 +394,72 @@ fun EditTagsSheet(song: Song, onDismiss: () -> Unit) {
     }
 }
 
+
+/**
+ * "Autocompletar en línea": busca la canción en iTunes y Deezer (por etiquetas o por el nombre del
+ * archivo si no las tiene) y rellena título, artista, álbum, género, año y pista con un toque.
+ */
+@Composable
+private fun TagLookup(song: Song, onPick: (com.musicdelux.player.data.TagMatch) -> Unit) {
+    val c = LocalContainer.current
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf(com.musicdelux.player.data.TagSearch.defaultQuery(song)) }
+    var results by remember { mutableStateOf<List<com.musicdelux.player.data.TagMatch>?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    fun run() {
+        if (!c.network.online.value) { results = emptyList(); return }
+        loading = true
+        scope.launch {
+            results = com.musicdelux.player.data.TagSearch.search(query, song)
+            loading = false
+        }
+    }
+    if (!open) {
+        SoftButton("Autocompletar / reconocer en línea", Modifier.fillMaxWidth(), Md.Search) { open = true; run() }
+        return
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.TextPrimary.copy(alpha = 0.05f)).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        OutlinedTextField(
+            query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("Buscar (artista, título o nombre del archivo)") },
+            trailingIcon = { IconButton(onClick = { run() }) { Icon(Md.Search, "Buscar") } },
+            keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { run() }),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Palette.Accent, cursorColor = Palette.Accent),
+        )
+        when {
+            loading -> androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(), color = Palette.Accent)
+            !c.network.online.value -> Text("Sin conexión a Internet", fontSize = 13.sp, color = Palette.TextSecondary)
+            results?.isEmpty() == true -> Text("Sin resultados. Prueba escribiendo el artista y el título.", fontSize = 13.sp, color = Palette.TextSecondary)
+        }
+        results.orEmpty().forEach { m ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(m); open = false }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                coil.compose.AsyncImage(
+                    m.thumbUrl, null, Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(Palette.SurfaceHigh),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(m.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 14.sp)
+                    Text(
+                        listOf(m.artist, m.album, m.year.takeIf { it > 0 }?.toString().orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 12.sp, color = Palette.TextSecondary,
+                    )
+                }
+                val dur = m.durationMs / 1000
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("%d:%02d".format(dur / 60, dur % 60), fontSize = 11.sp, color = Palette.TextSecondary)
+                    if (m.score >= 0.75f) Text("Coincide", fontSize = 10.sp, color = Palette.Accent)
+                }
+            }
+        }
+        TextButton(onClick = { open = false }) { Text("Cerrar búsqueda", color = Palette.TextSecondary) }
+    }
+}

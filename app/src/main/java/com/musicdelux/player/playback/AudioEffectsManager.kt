@@ -106,9 +106,34 @@ class AudioEffectsManager(private val prefs: Prefs) {
         DynamicsProcessing(0, session, cfg)
     }.getOrNull()
 
+    // ---- Automático por género: se aplica encima sin tocar lo que eligió el usuario ----
+    private var autoGains: List<Int>? = null
+    private val _autoPreset = MutableStateFlow<String?>(null)
+    /** Preset que se está usando por el género de la canción (null = el del usuario). */
+    val autoPreset: StateFlow<String?> = _autoPreset.asStateFlow()
+    private var lastGenre: String? = null
+
+    /** Llamar al cambiar de canción. */
+    fun applyGenre(genre: String?) {
+        lastGenre = genre
+        val key = if (prefs.eqByGenre.value) presetForGenre(genre) else null
+        if (key == _autoPreset.value && (key == null || autoGains?.size == _mode.value)) return
+        _autoPreset.value = key
+        autoGains = key?.let { k -> PRESETS.firstOrNull { it.key == k }?.let { presetGains(it, _mode.value) } }
+        applyEq()
+    }
+
+    /** Al activar/desactivar la opción, se aplica a la canción actual. */
+    fun refreshGenre() = applyGenre(lastGenre)
+
+    private fun clearAuto() {
+        if (autoGains == null) return
+        autoGains = null; _autoPreset.value = null
+    }
+
     private fun applyEq() {
         val on = _enabled.value
-        val g = _gains.value
+        val g = autoGains?.takeIf { it.size == _mode.value } ?: _gains.value
         val freqs = frequencies
         if (Build.VERSION.SDK_INT >= 28) dp?.let { d ->
             runCatching {
@@ -161,6 +186,7 @@ class AudioEffectsManager(private val prefs: Prefs) {
     }
 
     fun usePreset(key: String) {
+        clearAuto()
         val mode = _mode.value
         val g = if (key == CUSTOM) {
             prefs.eqGains("custom$mode").takeIf { it.size == mode } ?: _gains.value
@@ -198,6 +224,7 @@ class AudioEffectsManager(private val prefs: Prefs) {
     fun resetBands() = usePreset("flat")
 
     private fun setGains(g: List<Int>) {
+        clearAuto()
         _gains.value = g
         prefs.setEqGains(_mode.value.toString(), g)
         applyEq()
@@ -268,6 +295,27 @@ class AudioEffectsManager(private val prefs: Prefs) {
             EqPreset("vocal", "Vocal", listOf(-2f, -3f, -3f, 1f, 4f, 4f, 3f, 1f, 0f, -2f)),
             EqPreset("metal", "Metal", listOf(4f, 3f, 1f, -1f, 0f, 2f, 4f, 5f, 5f, 4f)),
         )
+
+        /** Preset que mejor le va a un género (texto libre de las etiquetas). */
+        fun presetForGenre(genre: String?): String? {
+            val g = genre?.lowercase()?.trim().orEmpty()
+            if (g.isEmpty()) return null
+            fun has(vararg w: String) = w.any { g.contains(it) }
+            return when {
+                has("metal", "hardcore", "punk") -> "metal"
+                has("rock", "grunge", "indie", "alternative", "alternativ") -> "rock"
+                has("hip hop", "hip-hop", "hiphop", "rap", "trap") -> "hiphop"
+                has("r&b", "rnb", "soul", "funk") -> "rnb"
+                has("reggaeton", "reguetón", "urbano", "dembow", "latin trap", "dancehall") -> "bass"
+                has("house", "techno", "edm", "electro", "trance", "dubstep", "drum", "electrónic") -> "electronic"
+                has("dance", "disco", "cumbia", "salsa", "bachata", "merengue") -> "dance"
+                has("jazz", "blues", "swing", "bossa") -> "jazz"
+                has("classical", "clásica", "clasica", "orchestra", "orquesta", "piano", "soundtrack", "banda sonora") -> "classical"
+                has("folk", "acoustic", "acústic", "singer", "cantautor", "balada", "bolero", "ranchera", "regional") -> "vocal"
+                has("pop", "k-pop", "j-pop") -> "pop"
+                else -> null
+            }
+        }
 
         fun presetGains(p: EqPreset, mode: Int): List<Int> {
             val cb = p.gains10.map { (it * 100).roundToInt() }

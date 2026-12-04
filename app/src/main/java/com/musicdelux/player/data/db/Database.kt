@@ -103,6 +103,10 @@ interface MusicDao {
     @Query("SELECT * FROM play_events WHERE playedAt >= :from AND playedAt < :to ORDER BY playedAt")
     suspend fun eventsBetween(from: Long, to: Long): List<PlayEventEntity>
 
+    /** Se actualiza sola cada vez que se registra una reproducción (estadísticas en vivo). */
+    @Query("SELECT * FROM play_events WHERE playedAt >= :from ORDER BY playedAt")
+    fun eventsSinceFlow(from: Long): Flow<List<PlayEventEntity>>
+
     @Query("SELECT MIN(playedAt) FROM play_events")
     suspend fun firstEventTime(): Long?
 
