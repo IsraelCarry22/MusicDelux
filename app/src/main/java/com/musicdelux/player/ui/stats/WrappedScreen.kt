@@ -99,20 +99,62 @@ private val MONTHS = listOf("E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N
 private val MONTHS_LONG = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
 private val DAYS = listOf("", "domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado")
 
-/** Colores de cada historia: fondo, forma decorativa y tinta (texto). */
-private data class Look(val bg: Color, val shape: Color, val ink: Color, val deco: Deco)
+/**
+ * Colores de cada historia. Las formas de fondo son del mismo tono que el fondo (un poco más claras
+ * u oscuras) para que nunca tapen el texto, y [ink]/[accent] se corrigen solos si no contrastan
+ * lo suficiente con el fondo y con las formas (contraste WCAG: 4,5 texto normal y 3 texto grande).
+ */
+private class Look(val bg: Color, shape: Color, ink: Color, accent: Color, val deco: Deco) {
+    val shape = shape
+    /** Texto principal (frases, listas). */
+    val ink = readable(ink, bg, shape, 4.5f)
+    /** Texto destacado grande (cifras, títulos). */
+    val accent = readable(accent, bg, shape, 3.2f)
+    /** Texto secundario: un poco más suave, pero legible. */
+    val soft = readable(this.ink.copy(alpha = 0.82f).compositeOver(bg), bg, shape, 4.5f)
+}
 private enum class Deco { CIRCLES, STRIPES, BLOB, SQUARES, WAVES, RINGS, BURST }
 
-private val Lime = Color(0xFFCDF564)
-private val Pink = Color(0xFFFF5AA5)
-private val Violet = Color(0xFF5B2BE0)
-private val Orange = Color(0xFFFF6B2C)
-private val Navy = Color(0xFF101A4A)
-private val Mint = Color(0xFF2DE2A6)
-private val Sun = Color(0xFFFFD23F)
+private fun luminance(c: Color): Float {
+    fun ch(v: Float) = if (v <= 0.03928f) v / 12.92f else Math.pow(((v + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+    return 0.2126f * ch(c.red) + 0.7152f * ch(c.green) + 0.0722f * ch(c.blue)
+}
+
+private fun contrast(a: Color, b: Color): Float {
+    val x = luminance(a); val y = luminance(b)
+    return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
+}
+
+/** Acerca [fg] al blanco o al negro (lo que contraste más) hasta que se lea sobre [bg] y [shape]. */
+private fun readable(fg: Color, bg: Color, shape: Color, min: Float): Color {
+    fun ok(c: Color) = contrast(c, bg) >= min && contrast(c, shape) >= min * 0.85f
+    if (ok(fg)) return fg
+    val target = if (luminance(bg) > 0.35f) Color.Black else Color.White
+    for (i in 1..10) {
+        val c = androidx.compose.ui.graphics.lerp(fg, target, i / 10f)
+        if (ok(c)) return c
+    }
+    return target
+}
+
+private fun Color.compositeOver(bg: Color): Color =
+    Color(red * alpha + bg.red * (1 - alpha), green * alpha + bg.green * (1 - alpha), blue * alpha + bg.blue * (1 - alpha))
+
 private val Ink = Color(0xFF111111)
-private val Red = Color(0xFFE8173F)
-private val Sky = Color(0xFF4FB3FF)
+private val White = Color.White
+// Paletas: fondo · forma (mismo tono) · texto · destacado.
+private val LookCover = Look(Color(0xFF3F1BC4), Color(0xFF5631DC), White, Color(0xFFCDF564), Deco.BURST)
+private val LookMinutes = Look(Color(0xFFCDF564), Color(0xFFBDE646), Ink, Color(0xFF3A16A8), Deco.CIRCLES)
+private val LookNumbers = Look(Color(0xFF0E1A4A), Color(0xFF1A2A68), White, Color(0xFFFF8FC4), Deco.SQUARES)
+private val LookGenre = Look(Color(0xFFFF6B2C), Color(0xFFFF8550), Ink, Color(0xFF3D0C00), Deco.WAVES)
+private val LookArtist = Look(Color(0xFFA3125F), Color(0xFFBA2673), White, Color(0xFFFFD1E6), Deco.RINGS)
+private val LookArtists = Look(Color(0xFF121212), Color(0xFF242424), White, Color(0xFFCDF564), Deco.STRIPES)
+private val LookSong = Look(Color(0xFF2DE2A6), Color(0xFF55EBBA), Ink, Color(0xFF2B0F86), Deco.BLOB)
+private val LookSongs = Look(Color(0xFFFFD23F), Color(0xFFFFDE6E), Ink, Color(0xFF9E0022), Deco.SQUARES)
+private val LookPersona = Look(Color(0xFFB80F2E), Color(0xFFCC2443), White, Color(0xFFFFD23F), Deco.BURST)
+private val LookMonths = Look(Color(0xFF4FB3FF), Color(0xFF6FC2FF), Ink, Color(0xFF0B1A55), Deco.WAVES)
+private val LookHabits = Look(Color(0xFF0E1A4A), Color(0xFF1A2A68), White, Color(0xFF3DF0B5), Deco.RINGS)
+private val LookSummary = Look(Color(0xFF3F1BC4), Color(0xFF5631DC), White, Color(0xFFCDF564), Deco.CIRCLES)
 
 private class Story(val look: Look, val content: @Composable ColumnScope.(active: Boolean) -> Unit)
 
@@ -135,7 +177,7 @@ fun WrappedScreen() {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             SimpleTopBar("Tu año en música", onBack = actions.back)
             if (st != null) {
-                YearChips(st, year, Color.White) { year = it }
+                YearChips(st, year, null) { year = it }
                 EmptyState(Md.Headphones, "Aún no hay datos de $year", "Escucha música y vuelve aquí: tu resumen se arma solo, sin conexión.")
             }
         }
@@ -196,7 +238,7 @@ fun WrappedScreen() {
             Text(
                 "MUSIC DELUX · ${st.year}",
                 Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 28.dp),
-                color = story.look.ink.copy(alpha = 0.6f), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold,
+                color = story.look.soft, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold,
             )
         }
 
@@ -239,235 +281,260 @@ private fun buildStories(st: YearStats, onYear: (Int) -> Unit): List<Story> = bu
     val topArtist = st.topArtists.firstOrNull()
 
     // 1 · Portada
-    add(Story(Look(Violet, Lime, Color.White, Deco.BURST)) { active ->
-        YearChips(st, st.year, Color.White, onYear)
-        Spacer(Modifier.weight(1f))
-        Pop(active, 0) { Big("Tu", Color.White, 64) }
-        Pop(active, 1) { Big("${st.year}", Lime, 96) }
-        Pop(active, 2) { Big("en música", Color.White, 48) }
-        Spacer(Modifier.height(20.dp))
-        Pop(active, 3) { Body("Un año entero de canciones, repeticiones y momentos. Veamos qué sonó en tu vida.", Color.White) }
-        Spacer(Modifier.weight(1f))
-        Body("Toca para continuar →", Color.White.copy(alpha = 0.7f), 13)
-    })
+    LookCover.let { L ->
+        add(Story(L) { active ->
+            YearChips(st, st.year, L, onYear)
+            Spacer(Modifier.weight(1f))
+            Pop(active, 0) { Big("Tu", L.ink, 64) }
+            Pop(active, 1) { Big("${st.year}", L.accent, 96) }
+            Pop(active, 2) { Big("en música", L.ink, 48) }
+            Spacer(Modifier.height(20.dp))
+            Pop(active, 3) { Body("Un año entero de canciones, repeticiones y momentos. Veamos qué sonó en tu vida.", L.ink) }
+            Spacer(Modifier.weight(1f))
+            Body("Toca para continuar →", L.soft, 13)
+        })
+    }
 
     // 2 · Minutos reales
-    add(Story(Look(Lime, Violet, Ink, Deco.CIRCLES)) { active ->
-        Spacer(Modifier.weight(1f))
-        Pop(active, 0) { Body("Este año escuchaste", Ink, 22) }
-        CountUp(minutes, active, Ink, 84)
-        Pop(active, 1) { Big("minutos", Violet, 40) }
-        Spacer(Modifier.height(22.dp))
-        Pop(active, 2) {
-            Body(
-                when {
-                    hours >= 24 * 7 -> "Eso son ${hours / 24} días enteros con música. Una semana o más sin parar."
-                    hours >= 24 -> "Eso es más de ${hours / 24} ${if (hours / 24 == 1L) "día" else "días"} completos sonando sin parar."
-                    hours >= 2 -> "Eso son ${hours} horas: como ver ${hours / 2} películas seguidas."
-                    else -> "Apenas empieza tu historia. Lo mejor está por sonar."
-                },
-                Ink,
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Pop(active, 3) {
-            Body(
-                if (st.realTimeShare >= 0.95f) "Contado segundo a segundo: solo el tiempo que de verdad sonó."
-                else "Medido segundo a segundo desde v0.9.0 (lo anterior se estimó con la duración).",
-                Ink.copy(alpha = 0.6f), 13,
-            )
-        }
-        Spacer(Modifier.weight(1f))
-    })
+    LookMinutes.let { L ->
+        add(Story(L) { active ->
+            Spacer(Modifier.weight(1f))
+            Pop(active, 0) { Body("Este año escuchaste", L.ink, 22) }
+            CountUp(minutes, active, L.ink, 84)
+            Pop(active, 1) { Big("minutos", L.accent, 40) }
+            Spacer(Modifier.height(22.dp))
+            Pop(active, 2) {
+                Body(
+                    when {
+                        hours >= 24 * 7 -> "Eso son ${hours / 24} días enteros con música. Una semana o más sin parar."
+                        hours >= 24 -> "Eso es más de ${hours / 24} ${if (hours / 24 == 1L) "día" else "días"} completos sonando sin parar."
+                        hours >= 2 -> "Eso son $hours horas: como ver ${hours / 2} películas seguidas."
+                        else -> "Apenas empieza tu historia. Lo mejor está por sonar."
+                    },
+                    L.ink,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Pop(active, 3) {
+                Body(
+                    if (st.realTimeShare >= 0.95f) "Contado segundo a segundo: solo el tiempo que de verdad sonó."
+                    else "Medido segundo a segundo desde v0.9.0 (lo anterior se estimó con la duración).",
+                    L.soft, 13,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+        })
+    }
 
     // 3 · Cifras
-    add(Story(Look(Navy, Pink, Color.White, Deco.SQUARES)) { active ->
-        Pop(active, 0) { Big("Tu año en cifras", Color.White, 40) }
-        Spacer(Modifier.height(26.dp))
-        Stat(active, 1, "%,d".format(st.plays), "reproducciones", Pink)
-        Stat(active, 2, "%,d".format(st.distinctSongs), "canciones distintas", Sun)
-        Stat(active, 3, "%,d".format(st.distinctArtists), "artistas", Mint)
-        Stat(active, 4, "${st.activeDays}", if (st.activeDays == 1) "día con música" else "días con música", Sky)
-        Spacer(Modifier.weight(1f))
-        Pop(active, 5) {
-            Body(
-                if (st.distinctSongs > st.plays / 2) "Te gusta descubrir: casi nunca repites dos veces lo mismo."
-                else "Sabes lo que te gusta y lo pones una y otra vez.",
-                Color.White.copy(alpha = 0.85f),
-            )
-        }
-    })
+    LookNumbers.let { L ->
+        add(Story(L) { active ->
+            Pop(active, 0) { Big("Tu año en cifras", L.ink, 40) }
+            Spacer(Modifier.height(26.dp))
+            val colors = listOf(Color(0xFFFF8FC4), Color(0xFFFFD23F), Color(0xFF3DF0B5), Color(0xFF7CC4FF)).map { readable(it, L.bg, L.shape, 3.2f) }
+            Stat(active, 1, "%,d".format(st.plays), "reproducciones", colors[0], L.ink)
+            Stat(active, 2, "%,d".format(st.distinctSongs), "canciones distintas", colors[1], L.ink)
+            Stat(active, 3, "%,d".format(st.distinctArtists), "artistas", colors[2], L.ink)
+            Stat(active, 4, "${st.activeDays}", if (st.activeDays == 1) "día con música" else "días con música", colors[3], L.ink)
+            Spacer(Modifier.weight(1f))
+            Pop(active, 5) {
+                Body(
+                    if (st.distinctSongs > st.plays / 2) "Te gusta descubrir: casi nunca repites dos veces lo mismo."
+                    else "Sabes lo que te gusta y lo pones una y otra vez.",
+                    L.ink,
+                )
+            }
+        })
+    }
 
     // 4 · Género
-    if (st.topGenres.isNotEmpty()) add(Story(Look(Orange, Sun, Ink, Deco.WAVES)) { active ->
-        Pop(active, 0) { Body("Tu sonido del año fue", Ink, 22) }
-        Spacer(Modifier.height(6.dp))
-        Pop(active, 1) { Big(st.topGenres.first().first, Color.White, 56) }
-        Spacer(Modifier.height(26.dp))
-        val max = st.topGenres.first().second.toFloat()
-        st.topGenres.forEachIndexed { i, (g, n) ->
-            Pop(active, i + 2) {
-                Column(Modifier.padding(vertical = 6.dp)) {
-                    Text("${i + 1}. $g", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    GrowBar(active, n / max, if (i == 0) Color.White else Ink.copy(alpha = 0.75f))
-                }
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        Pop(active, 8) { Body(genrePhrase(st.topGenres.first().first), Ink) }
-    })
-
-    // 5 · Artista del año
-    if (topArtist != null) add(Story(Look(Pink, Navy, Color.White, Deco.RINGS)) { active ->
-        val (name, plays, cover) = topArtist
-        Pop(active, 0) { Body("Tu artista del año", Color.White, 22) }
-        Spacer(Modifier.height(20.dp))
-        Pop(active, 1) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                ArtistImage(name, cover, Modifier.fillMaxWidth(0.72f).aspectRatio(1f), CircleShape)
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        Pop(active, 2) { Big(name, Color.White, 44) }
-        Pop(active, 3) { Body("${st.artistMinutes[name] ?: 0} minutos juntos · $plays reproducciones", Navy, 17) }
-        Spacer(Modifier.weight(1f))
-        Pop(active, 4) { Body("No es casualidad: estuvo contigo en los mejores momentos del año.", Color.White) }
-    })
-
-    // 6 · Top 5 artistas
-    if (st.topArtists.size > 1) add(Story(Look(Ink, Lime, Color.White, Deco.STRIPES)) { active ->
-        Pop(active, 0) { Big("Tus artistas top", Lime, 40) }
-        Spacer(Modifier.height(22.dp))
-        st.topArtists.forEachIndexed { i, (name, _, cover) ->
-            Pop(active, i + 1) {
-                Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}", color = if (i == 0) Lime else Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(40.dp))
-                    ArtistImage(name, cover, Modifier.size(if (i == 0) 64.dp else 52.dp), CircleShape)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(name, color = Color.White, fontSize = if (i == 0) 21.sp else 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${st.artistMinutes[name] ?: 0} min", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+    if (st.topGenres.isNotEmpty()) LookGenre.let { L ->
+        add(Story(L) { active ->
+            Pop(active, 0) { Body("Tu sonido del año fue", L.ink, 22) }
+            Spacer(Modifier.height(6.dp))
+            Pop(active, 1) { Big(st.topGenres.first().first, L.accent, 56) }
+            Spacer(Modifier.height(26.dp))
+            val max = st.topGenres.first().second.toFloat()
+            st.topGenres.forEachIndexed { i, (g, n) ->
+                Pop(active, i + 2) {
+                    Column(Modifier.padding(vertical = 6.dp)) {
+                        Text("${i + 1}. $g", color = L.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        GrowBar(active, n / max, if (i == 0) L.accent else L.ink.copy(alpha = 0.55f))
                     }
                 }
             }
-        }
-    })
+            Spacer(Modifier.weight(1f))
+            Pop(active, 8) { Body(genrePhrase(st.topGenres.first().first), L.ink) }
+        })
+    }
+
+    // 5 · Artista del año
+    if (topArtist != null) LookArtist.let { L ->
+        add(Story(L) { active ->
+            val (name, plays, cover) = topArtist
+            Pop(active, 0) { Body("Tu artista del año", L.ink, 22) }
+            Spacer(Modifier.height(20.dp))
+            Pop(active, 1) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ArtistImage(name, cover, Modifier.fillMaxWidth(0.72f).aspectRatio(1f), CircleShape)
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Pop(active, 2) { Big(name, L.ink, 44) }
+            Pop(active, 3) { Body("${st.artistMinutes[name] ?: 0} minutos juntos · $plays reproducciones", L.accent, 17) }
+            Spacer(Modifier.weight(1f))
+            Pop(active, 4) { Body("No es casualidad: estuvo contigo en los mejores momentos del año.", L.ink) }
+        })
+    }
+
+    // 6 · Top 5 artistas
+    if (st.topArtists.size > 1) LookArtists.let { L ->
+        add(Story(L) { active ->
+            Pop(active, 0) { Big("Tus artistas top", L.accent, 40) }
+            Spacer(Modifier.height(22.dp))
+            st.topArtists.forEachIndexed { i, (name, _, cover) ->
+                Pop(active, i + 1) {
+                    Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}", color = if (i == 0) L.accent else L.ink, fontSize = 30.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(40.dp))
+                        ArtistImage(name, cover, Modifier.size(if (i == 0) 64.dp else 52.dp), CircleShape)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(name, color = L.ink, fontSize = if (i == 0) 21.sp else 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${st.artistMinutes[name] ?: 0} min", color = L.soft, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        })
+    }
 
     // 7 · Canción del año
-    if (topSong != null) add(Story(Look(Mint, Violet, Ink, Deco.BLOB)) { active ->
-        val (song, plays) = topSong
-        Pop(active, 0) { Body("La canción que más sonó", Ink, 22) }
-        Spacer(Modifier.height(20.dp))
-        Pop(active, 1) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Spinning(active) { ArtworkImage(song, Modifier.fillMaxWidth(0.74f).aspectRatio(1f), RoundedCornerShape(22.dp)) }
+    if (topSong != null) LookSong.let { L ->
+        add(Story(L) { active ->
+            val (song, plays) = topSong
+            Pop(active, 0) { Body("La canción que más sonó", L.ink, 22) }
+            Spacer(Modifier.height(20.dp))
+            Pop(active, 1) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Spinning(active) { ArtworkImage(song, Modifier.fillMaxWidth(0.74f).aspectRatio(1f), RoundedCornerShape(22.dp)) }
+                }
             }
-        }
-        Spacer(Modifier.height(20.dp))
-        Pop(active, 2) { Big(song.title, Ink, 38) }
-        Pop(active, 3) { Body(song.displayArtist, Violet, 18) }
-        Spacer(Modifier.height(10.dp))
-        Pop(active, 4) { Body("La pusiste $plays veces: ${st.songMinutes[song.id] ?: 0} minutos de puro replay.", Ink) }
-        Spacer(Modifier.weight(1f))
-    })
+            Spacer(Modifier.height(20.dp))
+            Pop(active, 2) { Big(song.title, L.ink, 38) }
+            Pop(active, 3) { Body(song.displayArtist, L.accent, 18) }
+            Spacer(Modifier.height(10.dp))
+            Pop(active, 4) { Body("La pusiste $plays veces: ${st.songMinutes[song.id] ?: 0} minutos de puro replay.", L.ink) }
+            Spacer(Modifier.weight(1f))
+        })
+    }
 
     // 8 · Top 5 canciones
-    if (st.topSongs.size > 1) add(Story(Look(Sun, Red, Ink, Deco.SQUARES)) { active ->
-        Pop(active, 0) { Big("Tus canciones top", Ink, 40) }
-        Spacer(Modifier.height(20.dp))
-        st.topSongs.take(5).forEachIndexed { i, (s, n) ->
-            Pop(active, i + 1) { SongLine(i + 1, s, "${n}× · ${st.songMinutes[s.id] ?: 0} min", Ink, if (i == 0) Red else Ink) }
-        }
-    })
+    if (st.topSongs.size > 1) LookSongs.let { L ->
+        add(Story(L) { active ->
+            Pop(active, 0) { Big("Tus canciones top", L.ink, 40) }
+            Spacer(Modifier.height(20.dp))
+            st.topSongs.take(5).forEachIndexed { i, (s, n) ->
+                Pop(active, i + 1) { SongLine(i + 1, s, "${n}× · ${st.songMinutes[s.id] ?: 0} min", L.ink, L.soft, if (i == 0) L.accent else L.ink) }
+            }
+        })
+    }
 
     // 9 · Personalidad musical
     val persona = personality(st)
-    add(Story(Look(Red, Sun, Color.White, Deco.BURST)) { active ->
-        Spacer(Modifier.weight(1f))
-        Pop(active, 0) { Body("Tu personalidad musical es…", Color.White, 22) }
-        Spacer(Modifier.height(12.dp))
-        Pop(active, 1) { Text(persona.emoji, fontSize = 72.sp) }
-        Pop(active, 2) { Big(persona.title, Sun, 50) }
-        Spacer(Modifier.height(14.dp))
-        Pop(active, 3) { Body(persona.text, Color.White) }
-        Spacer(Modifier.weight(1f))
-    })
+    LookPersona.let { L ->
+        add(Story(L) { active ->
+            Spacer(Modifier.weight(1f))
+            Pop(active, 0) { Body("Tu personalidad musical es…", L.ink, 22) }
+            Spacer(Modifier.height(12.dp))
+            Pop(active, 1) { Text(persona.emoji, fontSize = 72.sp) }
+            Pop(active, 2) { Big(persona.title, L.accent, 50) }
+            Spacer(Modifier.height(14.dp))
+            Pop(active, 3) { Body(persona.text, L.ink) }
+            Spacer(Modifier.weight(1f))
+        })
+    }
 
     // 10 · Mes a mes
-    add(Story(Look(Sky, Navy, Ink, Deco.WAVES)) { active ->
-        val top = st.topMonth
-        Pop(active, 0) { Body("Tu mes más musical", Ink, 20) }
-        Pop(active, 1) { Big(top?.let { MONTHS_LONG[it].replaceFirstChar(Char::uppercase) } ?: "—", Navy, 56) }
-        top?.let { Pop(active, 2) { Body("${st.monthMinutes[it]} minutos ese mes", Ink) } }
-        Spacer(Modifier.height(20.dp))
-        val max = (st.monthMinutes.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
-            st.monthMinutes.forEachIndexed { i, m ->
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
-                    val grow = remember(active) { Animatable(if (active) 0f else 1f) }
-                    LaunchedEffect(active) { if (active) grow.animateTo(1f, tween(700, delayMillis = 300 + i * 60, easing = FastOutSlowInEasing)) }
-                    Box(
-                        Modifier.fillMaxWidth().fillMaxHeight(((m / max).coerceAtLeast(0.03f) * 0.9f * grow.value).coerceAtLeast(0.001f))
-                            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                            .background(if (i == top) Navy else Color.White.copy(alpha = 0.7f)),
-                    )
-                    Text(MONTHS[i], color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    LookMonths.let { L ->
+        add(Story(L) { active ->
+            val top = st.topMonth
+            Pop(active, 0) { Body("Tu mes más musical", L.ink, 20) }
+            Pop(active, 1) { Big(top?.let { MONTHS_LONG[it].replaceFirstChar(Char::uppercase) } ?: "—", L.accent, 56) }
+            top?.let { Pop(active, 2) { Body("${st.monthMinutes[it]} minutos ese mes", L.ink) } }
+            Spacer(Modifier.height(20.dp))
+            val max = (st.monthMinutes.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
+                st.monthMinutes.forEachIndexed { i, m ->
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+                        val grow = remember(active) { Animatable(if (active) 0f else 1f) }
+                        LaunchedEffect(active) { if (active) grow.animateTo(1f, tween(700, delayMillis = 300 + i * 60, easing = FastOutSlowInEasing)) }
+                        Box(
+                            Modifier.fillMaxWidth().fillMaxHeight(((m / max).coerceAtLeast(0.03f) * 0.9f * grow.value).coerceAtLeast(0.001f))
+                                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                                .background(if (i == top) L.accent else L.ink.copy(alpha = 0.3f)),
+                        )
+                        Text(MONTHS[i], color = L.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
-        }
-        st.busiestDay?.let { (doy, min) ->
-            val cal = Calendar.getInstance().apply { clear(); set(Calendar.YEAR, st.year); set(Calendar.DAY_OF_YEAR, doy) }
-            Spacer(Modifier.height(12.dp))
-            Pop(active, 3) { Body("Tu día récord: ${cal.get(Calendar.DAY_OF_MONTH)} de ${MONTHS_LONG[cal.get(Calendar.MONTH)]}, con $min minutos.", Ink, 14) }
-        }
-    })
+            st.busiestDay?.let { (doy, min) ->
+                val cal = Calendar.getInstance().apply { clear(); set(Calendar.YEAR, st.year); set(Calendar.DAY_OF_YEAR, doy) }
+                Spacer(Modifier.height(12.dp))
+                Pop(active, 3) { Body("Tu día récord: ${cal.get(Calendar.DAY_OF_MONTH)} de ${MONTHS_LONG[cal.get(Calendar.MONTH)]}, con $min minutos.", L.ink, 14) }
+            }
+        })
+    }
 
     // 11 · Hábitos
-    add(Story(Look(Navy, Mint, Color.White, Deco.RINGS)) { active ->
-        Pop(active, 0) { Big("Tus hábitos", Mint, 44) }
-        Spacer(Modifier.height(14.dp))
-        st.topHour?.let { h ->
-            Pop(active, 1) { HourClock(st.hourCounts, h, active) }
-            Pop(active, 2) { Fact("Tu hora favorita", "%02d:00 – %02d:00 · ${hourPhrase(h)}".format(h, (h + 1) % 24)) }
-        }
-        st.topWeekday?.let { Pop(active, 3) { Fact("Tu día favorito", "Los ${DAYS[it]}") } }
-        Pop(active, 4) { Fact("Racha más larga", "${st.longestStreak} ${if (st.longestStreak == 1) "día" else "días"} seguidos") }
-        if (st.skips > 0) Pop(active, 5) { Fact("Canciones saltadas", "${st.skips} (antes de 30 s)") }
-        st.firstSong?.let { Pop(active, 6) { Fact("Así empezó tu año", "${it.title} — ${it.displayArtist}") } }
-    })
+    LookHabits.let { L ->
+        add(Story(L) { active ->
+            Pop(active, 0) { Big("Tus hábitos", L.accent, 44) }
+            Spacer(Modifier.height(14.dp))
+            st.topHour?.let { h ->
+                Pop(active, 1) { HourClock(st.hourCounts, h, active, L) }
+                Pop(active, 2) { Fact("Tu hora favorita", "%02d:00 – %02d:00 · ${hourPhrase(h)}".format(h, (h + 1) % 24), L) }
+            }
+            st.topWeekday?.let { Pop(active, 3) { Fact("Tu día favorito", "Los ${DAYS[it]}", L) } }
+            Pop(active, 4) { Fact("Racha más larga", "${st.longestStreak} ${if (st.longestStreak == 1) "día" else "días"} seguidos", L) }
+            if (st.skips > 0) Pop(active, 5) { Fact("Canciones saltadas", "${st.skips} (antes de 30 s)", L) }
+            st.firstSong?.let { Pop(active, 6) { Fact("Así empezó tu año", "${it.title} — ${it.displayArtist}", L) } }
+        })
+    }
 
     // 12 · Resumen para compartir
-    add(Story(Look(Violet, Pink, Color.White, Deco.CIRCLES)) { active ->
-        Pop(active, 0) { Big("Mi ${st.year}", Lime, 48) }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f)) {
-                Label("ARTISTAS TOP", Lime)
-                st.topArtists.take(5).forEachIndexed { i, (n, _, _) -> Pop(active, i + 1) { Line("${i + 1}  $n") } }
+    LookSummary.let { L ->
+        add(Story(L) { active ->
+            Pop(active, 0) { Big("Mi ${st.year}", L.accent, 48) }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Label("ARTISTAS TOP", L.accent)
+                    st.topArtists.take(5).forEachIndexed { i, (n, _, _) -> Pop(active, i + 1) { Line("${i + 1}  $n", L.ink) } }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Label("CANCIONES TOP", L.accent)
+                    st.topSongs.take(5).forEachIndexed { i, (s, _) -> Pop(active, i + 1) { Line("${i + 1}  ${s.title}", L.ink) } }
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Label("CANCIONES TOP", Lime)
-                st.topSongs.take(5).forEachIndexed { i, (s, _) -> Pop(active, i + 1) { Line("${i + 1}  ${s.title}") } }
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Label("MINUTOS", L.accent)
+                    Text("%,d".format(minutes), color = L.ink, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                }
+                Column(Modifier.weight(1f)) {
+                    Label("GÉNERO TOP", L.accent)
+                    Text(st.topGenres.firstOrNull()?.first ?: "—", color = L.ink, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
-        }
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f)) {
-                Label("MINUTOS", Lime)
-                Text("%,d".format(minutes), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
-            }
-            Column(Modifier.weight(1f)) {
-                Label("GÉNERO TOP", Lime)
-                Text(st.topGenres.firstOrNull()?.first ?: "—", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Label("PERSONALIDAD", Lime)
-        Text("${persona.emoji} ${persona.title}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-        Spacer(Modifier.weight(1f))
-        Body("Toca el botón de compartir arriba para presumirlo ↗", Color.White.copy(alpha = 0.7f), 13)
-    })
+            Spacer(Modifier.height(16.dp))
+            Label("PERSONALIDAD", L.accent)
+            Text("${persona.emoji} ${persona.title}", color = L.ink, fontSize = 22.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.weight(1f))
+            Body("Toca el botón de compartir arriba para presumirlo ↗", L.soft, 13)
+        })
+    }
 }
 
 // ------------------------------------------------------------------------------------------
@@ -632,7 +699,7 @@ private fun GrowBar(active: Boolean, fraction: Float, color: Color) {
 
 /** Reloj de 24 horas con una barra por hora; la favorita resaltada. */
 @Composable
-private fun HourClock(counts: List<Int>, top: Int, active: Boolean) {
+private fun HourClock(counts: List<Int>, top: Int, active: Boolean, look: Look) {
     val a = remember(active) { Animatable(if (active) 0f else 1f) }
     LaunchedEffect(active) { if (active) a.animateTo(1f, tween(1000, delayMillis = 300)) }
     val max = (counts.maxOrNull() ?: 1).coerceAtLeast(1).toFloat()
@@ -644,7 +711,7 @@ private fun HourClock(counts: List<Int>, top: Int, active: Boolean) {
             val len = (outer - inner) * (counts[h] / max).coerceAtLeast(0.05f) * a.value
             rotate(h * 15f - 90f, c) {
                 drawLine(
-                    if (h == top) Mint else Color.White.copy(alpha = 0.35f),
+                    if (h == top) look.accent else look.ink.copy(alpha = 0.35f),
                     Offset(c.x + inner, c.y), Offset(c.x + inner + len, c.y), strokeWidth = 12f, cap = StrokeCap.Round,
                 )
             }
@@ -653,7 +720,9 @@ private fun HourClock(counts: List<Int>, top: Int, active: Boolean) {
 }
 
 @Composable
-private fun YearChips(st: YearStats, year: Int, ink: Color, onYear: (Int) -> Unit) {
+private fun YearChips(st: YearStats, year: Int, look: Look?, onYear: (Int) -> Unit) {
+    val ink = look?.ink ?: Color.White
+    val bg = look?.bg ?: Ink
     if (st.availableYears.size <= 1) return
     LazyRow(contentPadding = PaddingValues(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(st.availableYears.reversed()) { y ->
@@ -662,7 +731,7 @@ private fun YearChips(st: YearStats, year: Int, ink: Color, onYear: (Int) -> Uni
                 "$y",
                 Modifier.clip(RoundedCornerShape(50)).background(if (sel) ink else ink.copy(alpha = 0.18f))
                     .clickable { onYear(y) }.padding(horizontal = 16.dp, vertical = 7.dp),
-                color = if (sel) Ink else ink, fontWeight = FontWeight.Bold,
+                color = if (sel) bg else ink, fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -687,38 +756,38 @@ private fun Label(text: String, color: Color) {
 }
 
 @Composable
-private fun Line(text: String) {
-    Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 2.dp))
+private fun Line(text: String, color: Color) {
+    Text(text, color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 2.dp))
 }
 
 @Composable
-private fun Stat(active: Boolean, order: Int, value: String, label: String, color: Color) {
+private fun Stat(active: Boolean, order: Int, value: String, label: String, color: Color, ink: Color) {
     Pop(active, order) {
         Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
             Text(value, color = color, fontSize = 44.sp, fontWeight = FontWeight.Black, lineHeight = 46.sp)
             Spacer(Modifier.width(10.dp))
-            Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
+            Text(label, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
         }
     }
 }
 
 @Composable
-private fun Fact(label: String, value: String) {
+private fun Fact(label: String, value: String, look: Look) {
     Column(Modifier.padding(vertical = 6.dp)) {
-        Text(label, color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
-        Text(value, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(label, color = look.soft, fontSize = 13.sp)
+        Text(value, color = look.ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun SongLine(rank: Int, s: Song, sub: String, ink: Color, rankColor: Color) {
+private fun SongLine(rank: Int, s: Song, sub: String, ink: Color, soft: Color, rankColor: Color) {
     Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("$rank", color = rankColor, fontSize = 28.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(38.dp))
         ArtworkImage(s, Modifier.size(54.dp), RoundedCornerShape(10.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(s.title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${s.displayArtist} · $sub", color = ink.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${s.displayArtist} · $sub", color = soft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

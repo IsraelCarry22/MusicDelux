@@ -3,6 +3,12 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.9.1 -->
+## v0.9.1 — Colores del resumen anual y portada en la notificación
+
+- **Tu año en música**: nuevas paletas de color en cada historia. Las formas del fondo ahora son del mismo tono que el fondo y los textos se ajustan solos para contrastar, así que todo se lee bien en cualquier pantalla.
+- **Notificación de reproducción**: la portada ya no deja franjas vacías a los lados. Queda en el centro con su tamaño original y los bordes laterales se rellenan con la misma portada estirada.
+
 <!-- v0.9.0 -->
 ## v0.9.0 — Temas, fotos de artistas y más
 
