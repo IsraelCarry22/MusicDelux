@@ -6,6 +6,10 @@
          La música, letras y portadas siguen siendo 100 % locales. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Instalar las actualizaciones de Music Delux desde la propia app (Android lo pide una vez) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12+: actualizarse sin volver a preguntar cuando Music Delux es su propio instalador -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <!-- Borrar canciones en Android 9 o menor -->
@@ -79,6 +83,13 @@
             android:name=".playback.CoverFixService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <receiver android:name=".data.InstallStatusReceiver" android:exported="false" />
+        <receiver android:name=".data.UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Android Auto -->
         <meta-data

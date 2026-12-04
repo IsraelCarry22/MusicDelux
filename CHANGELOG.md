@@ -3,6 +3,12 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.9.2 -->
+## v0.9.2 — Actualizaciones dentro de la app y portada ampliada
+
+- **Actualizar sin salir de la app**: la versión nueva se descarga, se comprueba y se instala desde Music Delux, sin pasar por el gestor de archivos. La primera vez Android pide permitir "Instalar apps desconocidas" y confirmar; en Android 12 o superior las siguientes actualizaciones se instalan solas. Al terminar, una notificación avisa que ya tienes la versión nueva.
+- **Notificación de reproducción**: ahora se ve solo la portada, ampliada para cubrir los bordes laterales (sin deformarla ni ponerle otra imagen de fondo).
+
 <!-- v0.9.1 -->
 ## v0.9.1 — Colores del resumen anual y portada en la notificación
 

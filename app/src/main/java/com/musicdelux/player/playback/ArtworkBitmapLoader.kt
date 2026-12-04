@@ -53,23 +53,16 @@ class ArtworkBitmapLoader(
     }
 
     /**
-     * Fondo para el reproductor de la notificación: una imagen apaisada donde la portada va en el
-     * centro tal cual (mismo tamaño, sin recortar ni deformar) y los bordes laterales se rellenan
-     * con la misma portada estirada a lo ancho. Así no quedan franjas vacías a los lados.
+     * Portada para el reproductor de la notificación: la misma foto ampliada (sin deformarla) para
+     * que cubra los bordes laterales. Se recorta solo arriba y abajo, como un zoom; no se ajusta al
+     * tamaño exacto del widget ni se pone otra imagen de fondo.
      */
     private fun widen(cover: Bitmap): Bitmap {
-        val h = cover.height
         val w = cover.width
-        if (h <= 0 || w <= 0 || w >= h * 1.6f) return cover
-        val outW = (h * WIDE_RATIO).toInt()
-        val out = Bitmap.createBitmap(outW, h, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(out)
-        val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
-        // Fondo: la portada estirada solo a lo ancho para cubrir los laterales.
-        canvas.drawBitmap(cover, null, android.graphics.Rect(0, 0, outW, h), paint)
-        // Encima, la portada original en el centro, sin cambiar su tamaño.
-        canvas.drawBitmap(cover, (outW - w) / 2f, 0f, paint)
-        return out
+        val h = cover.height
+        if (h <= 0 || w <= 0 || w >= h * WIDE_RATIO) return cover
+        val cropH = (w / WIDE_RATIO).toInt().coerceAtLeast(1)
+        return Bitmap.createBitmap(cover, 0, (h - cropH) / 2, w, cropH)
     }
 
     private companion object {

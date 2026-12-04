@@ -123,14 +123,29 @@ fun SettingsScreen() {
     val coversWifi by c.prefs.coversWifiOnly.collectAsStateWithLifecycle()
     val online by c.network.online.collectAsStateWithLifecycle()
     var installWhenReady by remember { mutableStateOf(false) }
-    /** La instalación la hace Android desde Descargas: Music Delux no pide permiso para instalar apps. */
-    fun install() {
-        actions.feedback("Toca la notificación «Music Delux» o el archivo MusicDelux-….apk en Descargas para instalar", Md.Download)
-        runCatching { context.startActivity(c.updater.openDownloads()) }
+    /** Instala la actualización dentro de la app (Android pide permiso solo la primera vez). */
+    fun install(u: Updater.State.ReadyToInstall) {
+        c.updater.install(u)
     }
-    LaunchedEffect(update) {
-        val u = update
-        if (u is Updater.State.ReadyToInstall && installWhenReady) { installWhenReady = false; install() }
+    val needsInstallPermission by c.updater.needsPermission.collectAsStateWithLifecycle()
+    LaunchedEffect(needsInstallPermission) {
+        if (needsInstallPermission) {
+            c.updater.permissionHandled()
+            installWhenReady = true
+            actions.feedback("Permite «Instalar apps desconocidas» para Music Delux y vuelve: la actualización seguirá sola", Md.Settings)
+            runCatching { context.startActivity(c.updater.installPermissionSettings()) }
+        }
+    }
+    // Al volver de Ajustes con el permiso concedido, se instala sin más toques.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && installWhenReady && c.updater.canInstall()) {
+                (c.updater.state.value as? Updater.State.ReadyToInstall)?.let { installWhenReady = false; install(it) }
+            }
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -181,12 +196,14 @@ fun SettingsScreen() {
                     is Updater.State.Available -> "¡Nueva versión ${u.release.version} disponible!"
                     is Updater.State.Downloading -> "Descargando ${u.release.version}… ${(u.progress * 100).toInt()} %"
                     is Updater.State.ReadyToInstall -> "Versión ${u.release.version} lista para instalar"
+                    is Updater.State.Installing -> "Instalando ${u.release.version}…"
                     Updater.State.Checking -> "Buscando actualizaciones…"
                     else -> "Buscar actualizaciones"
                 },
                 when (u) {
                     is Updater.State.Available -> "Toca para ver las novedades e instalar"
                     is Updater.State.ReadyToInstall -> "Toca para instalar"
+                    is Updater.State.Installing -> "La app se cerrará y se abrirá actualizada"
                     Updater.State.UpToDate -> "Tienes la versión más reciente (${c.updater.currentVersion})"
                     is Updater.State.Error -> u.message
                     else -> "Versión instalada: ${c.updater.currentVersion}"
@@ -194,8 +211,8 @@ fun SettingsScreen() {
             ) {
                 when (u) {
                     is Updater.State.Available -> updateDialog = u.release
-                    is Updater.State.ReadyToInstall -> install()
-                    is Updater.State.Downloading, Updater.State.Checking -> Unit
+                    is Updater.State.ReadyToInstall -> install(u)
+                    is Updater.State.Downloading, is Updater.State.Installing, Updater.State.Checking -> Unit
                     else -> scope.launch { c.updater.check() }
                 }
             }
@@ -454,7 +471,7 @@ fun SettingsScreen() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    updateDialog = null; installWhenReady = true; c.updater.download(r)
+                    updateDialog = null; c.updater.download(r)
                 }) { Text("Instalar", color = Palette.Accent) }
             },
             dismissButton = {

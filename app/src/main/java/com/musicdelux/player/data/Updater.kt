@@ -1,16 +1,16 @@
 package com.musicdelux.player.data
 
-import android.app.DownloadManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
+import android.content.pm.PackageInstaller
+import android.provider.Settings
 import com.musicdelux.player.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,12 +18,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Busca versiones nuevas en las "Releases" de GitHub y descarga el APK con el gestor de descargas de Android.
+ * Busca versiones nuevas en las "Releases" de GitHub, descarga el APK y lo instala desde la propia app.
  * Es lo único de la app que usa Internet, y se puede desactivar en Ajustes.
  */
 class Updater(private val context: Context, private val prefs: Prefs, private val scope: CoroutineScope, private val net: NetworkMonitor) {
@@ -55,7 +56,8 @@ class Updater(private val context: Context, private val prefs: Prefs, private va
         data object UpToDate : State()
         data class Available(val release: Release) : State()
         data class Downloading(val release: Release, val progress: Float) : State()
-        data class ReadyToInstall(val release: Release, val downloadId: Long) : State()
+        data class ReadyToInstall(val release: Release, val file: java.io.File) : State()
+        data class Installing(val release: Release) : State()
         data class Error(val message: String) : State()
     }
 
@@ -122,82 +124,123 @@ class Updater(private val context: Context, private val prefs: Prefs, private va
         prefs.skippedVersion = release.version
     }
 
-    /**
-     * Descarga con el gestor de descargas de Android (a la carpeta Descargas) y comprueba la huella
-     * SHA-256. Así Music Delux no necesita el permiso "Instalar apps desconocidas": la instalación
-     * la abre el propio sistema al tocar la notificación de descarga.
-     */
-    fun download(release: Release) {
+    /** Descarga el APK dentro de la app y comprueba su huella SHA-256 contra la publicada en GitHub. */
+    fun download(release: Release, installAfter: Boolean = true) {
         if (job?.isActive == true) return
         job = scope.launch {
             _state.value = State.Downloading(release, 0f)
-            val dm = context.getSystemService(DownloadManager::class.java)
-            _state.value = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 try {
-                    val name = "MusicDelux-${release.version}.apk"
-                    val req = DownloadManager.Request(Uri.parse(release.apkUrl))
-                        .setTitle("Music Delux ${release.version}")
-                        .setDescription("Toca para instalar la actualización")
-                        .setMimeType(APK_MIME)
-                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        .addRequestHeader("User-Agent", "MusicDelux-Updater")
-                    if (Build.VERSION.SDK_INT >= 29) req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-                    else req.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, name)
-                    val id = dm.enqueue(req)
-                    while (true) {
-                        if (!isActive) { dm.remove(id); return@withContext State.Available(release) }
-                        val (status, done, total) = dm.query(DownloadManager.Query().setFilterById(id))?.use { cur ->
-                            if (!cur.moveToFirst()) return@use null
-                            Triple(
-                                cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
-                                cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
-                                cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
-                            )
-                        } ?: return@withContext State.Error("Se canceló la descarga")
-                        when (status) {
-                            DownloadManager.STATUS_SUCCESSFUL -> break
-                            DownloadManager.STATUS_FAILED -> { dm.remove(id); return@withContext State.Error("No se pudo descargar la actualización") }
-                        }
-                        val t = total.takeIf { it > 0 } ?: release.size
-                        if (t > 0) _state.value = State.Downloading(release, done / t.toFloat())
-                        delay(400)
+                    val dir = File(context.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                    val file = File(dir, "MusicDelux-${release.version}.apk")
+                    val conn = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15_000; readTimeout = 30_000; instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "MusicDelux-Updater")
                     }
-                    // Comprobar que el archivo es exactamente el publicado en GitHub.
-                    if (release.sha256 != null) {
-                        val digest = MessageDigest.getInstance("SHA-256")
-                        dm.openDownloadedFile(id).use { pfd ->
-                            java.io.FileInputStream(pfd.fileDescriptor).use { input ->
-                                val buf = ByteArray(64 * 1024)
-                                while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+                    val total = conn.contentLengthLong.takeIf { it > 0 } ?: release.size
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    conn.inputStream.use { input ->
+                        file.outputStream().use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            var read = 0L
+                            var lastEmit = 0L
+                            while (isActive) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n); digest.update(buf, 0, n)
+                                read += n
+                                if (total > 0 && read - lastEmit > 128 * 1024) {
+                                    lastEmit = read
+                                    _state.value = State.Downloading(release, read / total.toFloat())
+                                }
                             }
                         }
-                        val hash = digest.digest().joinToString("") { "%02x".format(it) }
-                        if (!release.sha256.equals(hash, ignoreCase = true)) {
-                            dm.remove(id)
-                            return@withContext State.Error("El archivo descargado está dañado; inténtalo de nuevo")
-                        }
                     }
-                    State.ReadyToInstall(release, id)
+                    val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (release.sha256 != null && !release.sha256.equals(hash, ignoreCase = true)) {
+                        file.delete()
+                        return@withContext State.Error("El archivo descargado está dañado; inténtalo de nuevo")
+                    }
+                    State.ReadyToInstall(release, file)
                 } catch (e: Exception) {
                     State.Error("No se pudo descargar la actualización")
                 }
             }
+            _state.value = result
+            if (installAfter && result is State.ReadyToInstall) install(result)
         }
     }
 
+    /** ¿Android deja que Music Delux instale su propia actualización? (se concede una sola vez). */
+    fun canInstall(): Boolean = Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
+
+    fun installPermissionSettings(): Intent =
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
     /**
-     * Abre la lista de descargas del sistema: desde ahí (o desde la notificación de descarga)
-     * Android instala la versión nueva.
+     * Instala la actualización desde la propia app con el instalador de paquetes de Android.
+     * En Android 12+ las siguientes actualizaciones se instalan sin preguntar (Music Delux queda
+     * como su propio instalador); la primera vez Android muestra una confirmación.
      */
-    fun openDownloads(): Intent = Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun install(ready: State.ReadyToInstall) {
+        if (!canInstall()) {
+            _state.value = ready
+            _needsPermission.value = true
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            _state.value = State.Installing(ready.release)
+            try {
+                val pi = context.packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(context.packageName)
+                    if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                    if (Build.VERSION.SDK_INT >= 34) setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
+                }
+                val id = pi.createSession(params)
+                pi.openSession(id).use { session ->
+                    ready.file.inputStream().use { input ->
+                        session.openWrite("base.apk", 0, ready.file.length()).use { out ->
+                            input.copyTo(out, 64 * 1024)
+                            session.fsync(out)
+                        }
+                    }
+                    val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                    val status = PendingIntent.getBroadcast(
+                        context, id, Intent(context, InstallStatusReceiver::class.java).setAction(InstallStatusReceiver.ACTION), flags,
+                    )
+                    session.commit(status.intentSender)
+                }
+            } catch (e: Exception) {
+                _state.value = State.Error("No se pudo instalar la actualización")
+            }
+        }
+    }
+
+    private val _needsPermission = MutableStateFlow(false)
+    /** true cuando hay que pedir "Instalar apps desconocidas" para Music Delux. */
+    val needsPermission: StateFlow<Boolean> = _needsPermission.asStateFlow()
+    fun permissionHandled() { _needsPermission.value = false }
+
+    /** Resultado del instalador (lo envía [InstallStatusReceiver]). */
+    internal fun onInstallStatus(status: Int, message: String?) {
+        val release = (_state.value as? State.Installing)?.release
+        _state.value = when (status) {
+            PackageInstaller.STATUS_SUCCESS -> State.Idle // normalmente la app se cierra y se abre ya actualizada
+            PackageInstaller.STATUS_FAILURE_ABORTED -> release?.let { State.Available(it) } ?: State.Idle
+            PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
+                State.Error("Esta versión no se puede instalar encima. Desinstala la app y vuelve a instalarla.")
+            PackageInstaller.STATUS_FAILURE_STORAGE -> State.Error("No hay espacio suficiente para actualizar")
+            else -> State.Error("No se pudo instalar la actualización" + (message?.let { " ($it)" } ?: ""))
+        }
+    }
 
     fun reset() {
         _state.value = State.Idle
     }
 
     companion object {
-        private const val APK_MIME = "application/vnd.android.package-archive"
-
         /** Compara versiones tipo "0.6.0" > "0.5.10". */
         fun isNewer(candidate: String, current: String): Boolean {
             fun parts(v: String) = v.removePrefix("v").split('.', '-').map { it.toIntOrNull() ?: 0 }
