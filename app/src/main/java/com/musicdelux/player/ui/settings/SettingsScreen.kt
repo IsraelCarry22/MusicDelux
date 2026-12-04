@@ -96,6 +96,7 @@ fun SettingsScreen() {
     val accent by c.prefs.accent.collectAsStateWithLifecycle()
     val themeKey by c.prefs.theme.collectAsStateWithLifecycle()
     val themeMode by c.prefs.themeMode.collectAsStateWithLifecycle()
+    val solidPlayer by c.prefs.solidPlayer.collectAsStateWithLifecycle()
     val themeLight by c.prefs.themeLight.collectAsStateWithLifecycle()
     val themeDark by c.prefs.themeDark.collectAsStateWithLifecycle()
     val dayStart by c.prefs.dayStart.collectAsStateWithLifecycle()
@@ -372,6 +373,8 @@ fun SettingsScreen() {
                 "Cambia el fondo de toda la app; en los temas claros los textos se vuelven oscuros solos.",
                 style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
             )
+            Item(Md.Image, "Mantener el color del tema al reproducir", "El reproductor usa el color sólido del tema en lugar del color de la portada",
+                trailing = { Switch(solidPlayer, c.prefs::setSolidPlayer, colors = switchColors) }) { c.prefs.setSolidPlayer(!solidPlayer) }
             Text("Color de acento", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, top = 6.dp))
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {

@@ -24,6 +24,11 @@ class Prefs(context: Context) {
     }
 
     // ---- Reproductor ----
+    /** Mantener el color del tema en el reproductor en lugar del color de la portada. */
+    private val _solidPlayer = MutableStateFlow(sp.getBoolean("solid_player", false))
+    val solidPlayer: StateFlow<Boolean> = _solidPlayer.asStateFlow()
+    fun setSolidPlayer(v: Boolean) { _solidPlayer.value = v; sp.edit().putBoolean("solid_player", v).apply() }
+
     private val _vinyl = MutableStateFlow(sp.getBoolean("vinyl", false))
     val vinylMode: StateFlow<Boolean> = _vinyl.asStateFlow()
     fun setVinyl(v: Boolean) {

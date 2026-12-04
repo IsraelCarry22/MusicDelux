@@ -37,21 +37,24 @@ import com.musicdelux.player.ui.components.marquee
 
 @Composable
 fun MiniPlayer(onOpen: () -> Unit) {
-    val p = LocalContainer.current.player
+    val c = LocalContainer.current
+    val p = c.player
     val song by p.currentSong.collectAsStateWithLifecycle()
     val playing by p.isPlaying.collectAsStateWithLifecycle()
     val duration by p.duration.collectAsStateWithLifecycle()
     val pos by p.position.collectAsStateWithLifecycle(0L)
-    val color by rememberArtworkColor(song)
+    val solid by c.prefs.solidPlayer.collectAsStateWithLifecycle()
+    val color by rememberArtworkColor(if (solid) null else song)
     val s = song ?: return
     var dragX by remember { mutableFloatStateOf(0f) }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalPlayerInk provides if (solid) com.musicdelux.player.ui.theme.Palette.TextPrimary else Color.White) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(color.darken(0.25f))
+            .background(if (solid) com.musicdelux.player.ui.theme.Palette.SurfaceHigh else color.darken(0.25f))
             .clickable(onClick = onOpen)
             .pointerInput(Unit) {
                 // Desliza a los lados para cambiar de canción.
@@ -69,18 +72,19 @@ fun MiniPlayer(onOpen: () -> Unit) {
         ArtworkImage(s, Modifier.size(52.dp), RoundedCornerShape(12.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(s.title, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, modifier = Modifier.marquee())
-            Text(s.displayArtist, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(s.title, style = MaterialTheme.typography.titleMedium, color = PlayerInk, maxLines = 1, modifier = Modifier.marquee())
+            Text(s.displayArtist, style = MaterialTheme.typography.bodyMedium, color = PlayerInk.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(contentAlignment = Alignment.Center) {
             CircularProgressIndicator(
                 progress = { if (duration > 0) (pos.toFloat() / duration).coerceIn(0f, 1f) else 0f },
-                modifier = Modifier.size(46.dp), color = Color.White, trackColor = Color.White.copy(alpha = 0.2f), strokeWidth = 2.5.dp,
+                modifier = Modifier.size(46.dp), color = PlayerInk, trackColor = PlayerInk.copy(alpha = 0.2f), strokeWidth = 2.5.dp,
             )
             IconButton(onClick = p::togglePlay) {
-                Icon(if (playing) Md.Pause else Md.PlayArrow, "Reproducir/Pausa", tint = Color.White)
+                Icon(if (playing) Md.Pause else Md.PlayArrow, "Reproducir/Pausa", tint = PlayerInk)
             }
         }
-        IconButton(onClick = p::next) { Icon(Md.SkipNext, "Siguiente", tint = Color.White, modifier = Modifier.size(30.dp)) }
+        IconButton(onClick = p::next) { Icon(Md.SkipNext, "Siguiente", tint = PlayerInk, modifier = Modifier.size(30.dp)) }
+    }
     }
 }

@@ -92,7 +92,9 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val eqOn by c.effects.enabled.collectAsStateWithLifecycle()
     val timerEnd by c.sleepTimer.endsAt.collectAsStateWithLifecycle()
     val params by p.playbackParameters.collectAsStateWithLifecycle()
-    val color by rememberArtworkColor(song)
+    val solid by c.prefs.solidPlayer.collectAsStateWithLifecycle()
+    val color by rememberArtworkColor(if (solid) null else song)
+    val ink = if (solid) Palette.TextPrimary else Color.White
     val abA by p.abA.collectAsStateWithLifecycle()
     val abB by p.abB.collectAsStateWithLifecycle()
 
@@ -103,11 +105,16 @@ fun NowPlayingScreen(onClose: () -> Unit) {
 
     val s = song ?: return
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalPlayerInk provides ink) {
     Box(
         Modifier
             .fillMaxSize()
             .offset { IntOffset(0, offsetY.roundToInt()) }
-            .background(Brush.verticalGradient(listOf(color, color.darken(0.55f), Color(0xFF0B0B0C))))
+            .background(
+                // Color fijo: el fondo del tema, sin degradado de la portada.
+                if (solid) Brush.verticalGradient(listOf(Palette.Background, Palette.Background))
+                else Brush.verticalGradient(listOf(color, color.darken(0.55f), Color(0xFF0B0B0C)))
+            )
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragEnd = { if (dragY > 280f) onClose(); dragY = 0f },
@@ -119,17 +126,17 @@ fun NowPlayingScreen(onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp)) {
             // Barra superior
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Md.KeyboardArrowDown, "Cerrar", tint = Color.White, modifier = Modifier.size(32.dp)) }
+                IconButton(onClick = onClose) { Icon(Md.KeyboardArrowDown, "Cerrar", tint = PlayerInk, modifier = Modifier.size(32.dp)) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("REPRODUCIENDO DESDE", fontSize = 10.sp, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.6f))
-                    Text(s.displayAlbum, fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("REPRODUCIENDO DESDE", fontSize = 10.sp, letterSpacing = 1.5.sp, color = PlayerInk.copy(alpha = 0.6f))
+                    Text(s.displayAlbum, fontSize = 13.sp, color = PlayerInk, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 // Repetir tramo A‑B
                 val abLabel = when { abA == null -> "A‑B"; abB == null -> "A‑…"; else -> "A‑B ✕" }
                 Text(
                     abLabel,
                     Modifier.clip(RoundedCornerShape(50))
-                        .background(if (abA != null) Palette.Accent else Color.White.copy(alpha = 0.12f))
+                        .background(if (abA != null) Palette.Accent else PlayerInk.copy(alpha = 0.12f))
                         .clickable {
                             p.abCycle()
                             actions.feedback(
@@ -138,7 +145,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                             )
                         }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
-                    color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    color = PlayerInk, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 )
             }
 
@@ -166,9 +173,9 @@ fun NowPlayingScreen(onClose: () -> Unit) {
             // Título + acciones
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(s.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.marquee())
+                    Text(s.title, color = PlayerInk, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.marquee())
                     Text(
-                        s.displayArtist, color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        s.displayArtist, color = PlayerInk.copy(alpha = 0.7f), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable { actions.navigate(Routes.artist(s.displayArtist)) },
                     )
                 }
@@ -178,10 +185,10 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                     actions.feedback(if (fav) "Quitada de favoritos" else "Añadida a favoritos", if (fav) Md.FavoriteBorder else Md.Favorite)
                 })
                 IconButton(onClick = { c.prefs.setVinyl(!vinyl) }) {
-                    Icon(if (vinyl) Md.Image else Md.Album, "Cambiar estilo", tint = Color.White)
+                    Icon(if (vinyl) Md.Image else Md.Album, "Cambiar estilo", tint = PlayerInk)
                 }
                 IconButton(onClick = { actions.showSongMenu(s, null) }) {
-                    Icon(Md.MoreHoriz, "Más opciones", tint = Color.White)
+                    Icon(Md.MoreHoriz, "Más opciones", tint = PlayerInk)
                 }
             }
 
@@ -192,24 +199,24 @@ fun NowPlayingScreen(onClose: () -> Unit) {
             // Controles principales
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = p::toggleShuffle) {
-                    Icon(Md.Shuffle, "Aleatorio", tint = if (shuffle) Palette.Accent else Color.White)
+                    Icon(Md.Shuffle, "Aleatorio", tint = if (shuffle) Palette.Accent else PlayerInk)
                 }
                 IconButton(onClick = p::previous, modifier = Modifier.size(56.dp)) {
-                    Icon(Md.SkipPrevious, "Anterior", tint = Color.White, modifier = Modifier.size(40.dp))
+                    Icon(Md.SkipPrevious, "Anterior", tint = PlayerInk, modifier = Modifier.size(40.dp))
                 }
                 Box(
-                    Modifier.size(76.dp).clip(CircleShape).background(Color.White).clickable(onClick = p::togglePlay),
+                    Modifier.size(76.dp).clip(CircleShape).background(PlayerInk).clickable(onClick = p::togglePlay),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (playing) Md.Pause else Md.PlayArrow, "Reproducir", tint = Color.Black, modifier = Modifier.size(40.dp))
+                    Icon(if (playing) Md.Pause else Md.PlayArrow, "Reproducir", tint = if (solid) Palette.Background else Color.Black, modifier = Modifier.size(40.dp))
                 }
                 IconButton(onClick = p::next, modifier = Modifier.size(56.dp)) {
-                    Icon(Md.SkipNext, "Siguiente", tint = Color.White, modifier = Modifier.size(40.dp))
+                    Icon(Md.SkipNext, "Siguiente", tint = PlayerInk, modifier = Modifier.size(40.dp))
                 }
                 IconButton(onClick = p::cycleRepeat) {
                     Icon(
                         if (repeat == Player.REPEAT_MODE_ONE) Md.RepeatOne else Md.Repeat, "Repetir",
-                        tint = if (repeat == Player.REPEAT_MODE_OFF) Color.White else Palette.Accent,
+                        tint = if (repeat == Player.REPEAT_MODE_OFF) PlayerInk else Palette.Accent,
                     )
                 }
             }
@@ -222,6 +229,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                 ToolButton(Md.QueueMusic, "Cola", false) { sheet = PlayerSheet.QUEUE }
             }
         }
+    }
     }
 
     when (sheet) {
@@ -240,7 +248,7 @@ fun speedLabel(speed: Float): String =
 private fun ToolButton(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
     // Solo el icono (la etiqueta queda para lectores de pantalla).
     IconButton(onClick = onClick, modifier = Modifier.size(52.dp)) {
-        Icon(icon, label, tint = if (active) Palette.Accent else Color.White.copy(alpha = 0.85f), modifier = Modifier.size(26.dp))
+        Icon(icon, label, tint = if (active) Palette.Accent else PlayerInk.copy(alpha = 0.85f), modifier = Modifier.size(26.dp))
     }
 }
 
@@ -302,15 +310,15 @@ private fun SeekBar(position: Long, duration: Long, abA: Long?, abB: Long?, onSe
             onValueChange = { dragging = it },
             onValueChangeFinished = { dragging?.let { onSeek((it * duration).toLong()) }; dragging = null },
             colors = SliderDefaults.colors(
-                thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.25f),
+                thumbColor = PlayerInk, activeTrackColor = PlayerInk, inactiveTrackColor = PlayerInk.copy(alpha = 0.25f),
             ),
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Md.Replay10, "-10 s", tint = Color.White.copy(alpha = 0.85f)) }
-            Text(formatTime((fraction * duration).toLong()), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+            IconButton(onClick = onBack) { Icon(Md.Replay10, "-10 s", tint = PlayerInk.copy(alpha = 0.85f)) }
+            Text(formatTime((fraction * duration).toLong()), color = PlayerInk.copy(alpha = 0.8f), fontSize = 13.sp)
             Spacer(Modifier.weight(1f))
-            Text(formatTime(duration), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-            IconButton(onClick = onForward) { Icon(Md.Forward10, "+10 s", tint = Color.White.copy(alpha = 0.85f)) }
+            Text(formatTime(duration), color = PlayerInk.copy(alpha = 0.8f), fontSize = 13.sp)
+            IconButton(onClick = onForward) { Icon(Md.Forward10, "+10 s", tint = PlayerInk.copy(alpha = 0.85f)) }
         }
     }
 }

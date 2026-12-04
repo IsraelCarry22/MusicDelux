@@ -33,3 +33,7 @@ fun rememberArtworkColor(song: Song?): State<Color> {
 }
 
 fun Color.darken(f: Float) = lerp(this, Color.Black, f)
+
+/** Color de textos e iconos sobre el fondo del reproductor (blanco, o el del tema si el color es fijo). */
+val LocalPlayerInk = androidx.compose.runtime.staticCompositionLocalOf { Color.White }
+val PlayerInk: Color @Composable get() = LocalPlayerInk.current

@@ -3,6 +3,11 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.9.3 -->
+## v0.9.3 — Color fijo en el reproductor
+
+- **Mantener el color del tema al reproducir** (Ajustes → Apariencia): el reproductor, el mini reproductor y la letra usan el color sólido de tu tema en lugar de cambiar con el color de cada portada. En los temas claros los textos y botones pasan a ser oscuros para que se lean bien. Apagado, todo funciona como antes.
+
 <!-- v0.9.2 -->
 ## v0.9.2 — Actualizaciones dentro de la app y portada ampliada
 

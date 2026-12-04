@@ -79,21 +79,21 @@ fun LyricsView(song: Song, position: Long, modifier: Modifier = Modifier) {
             searching && l == null -> Column(
                 Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                androidx.compose.material3.CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp)
+                androidx.compose.material3.CircularProgressIndicator(color = PlayerInk, strokeWidth = 2.dp)
                 Spacer(Modifier.height(12.dp))
-                Text("Buscando la letra en línea…", color = Color.White.copy(alpha = 0.8f))
+                Text("Buscando la letra en línea…", color = PlayerInk.copy(alpha = 0.8f))
             }
             l == null -> Column(
                 Modifier.fillMaxSize().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(Md.Lyrics, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(8.dp))
-                Text("No hay letra para esta canción", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Icon(Md.Lyrics, null, tint = PlayerInk.copy(alpha = 0.7f), modifier = Modifier.padding(8.dp))
+                Text("No hay letra para esta canción", color = PlayerInk, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Importa un archivo .lrc/.txt o pega la letra. Se guarda en el teléfono.",
-                    color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
+                    color = PlayerInk.copy(alpha = 0.7f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -146,9 +146,9 @@ private fun SyncedLyrics(song: Song, lyrics: Lyrics, position: Long, onSeek: (Lo
                 val isActive = i == active
                 val color by animateColorAsState(
                     when {
-                        !lyrics.synced -> Color.White.copy(alpha = 0.9f)
-                        isActive -> Color.White
-                        else -> Color.White.copy(alpha = 0.38f)
+                        !lyrics.synced -> PlayerInk.copy(alpha = 0.9f)
+                        isActive -> PlayerInk
+                        else -> PlayerInk.copy(alpha = 0.38f)
                     }, label = "lyric",
                 )
                 Column(
@@ -173,7 +173,7 @@ private fun SyncedLyrics(song: Song, lyrics: Lyrics, position: Long, onSeek: (Lo
             }
             item {
                 Text(
-                    "Fuente: ${lyrics.source}", color = Color.White.copy(alpha = 0.4f),
+                    "Fuente: ${lyrics.source}", color = PlayerInk.copy(alpha = 0.4f),
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 24.dp),
                 )
             }
@@ -181,7 +181,7 @@ private fun SyncedLyrics(song: Song, lyrics: Lyrics, position: Long, onSeek: (Lo
         if (lyrics.synced) {
             val actions = com.musicdelux.player.ui.components.LocalActions.current
             IconButton(onClick = actions.openKaraoke, modifier = Modifier.align(Alignment.TopStart)) {
-                Icon(Md.Headphones, "Modo karaoke", tint = Color.White.copy(alpha = 0.75f))
+                Icon(Md.Headphones, "Modo karaoke", tint = PlayerInk.copy(alpha = 0.75f))
             }
         }
         // Barra inferior: traducir y ajustar la sincronía.
@@ -205,7 +205,7 @@ private fun SyncedLyrics(song: Song, lyrics: Lyrics, position: Long, onSeek: (Lo
                 LyricChip("−0.5 s", false) { c.lyrics.setOffset(song.id, offset - 500) }
                 Text(
                     if (offset == 0L) "Sincronía" else "%+.1f s".format(offset / 1000f),
-                    color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp,
+                    color = PlayerInk.copy(alpha = 0.8f), fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 6.dp).clickable { c.lyrics.setOffset(song.id, 0) },
                 )
                 LyricChip("+0.5 s", false) { c.lyrics.setOffset(song.id, offset + 500) }
@@ -213,7 +213,7 @@ private fun SyncedLyrics(song: Song, lyrics: Lyrics, position: Long, onSeek: (Lo
         }
         if (lyrics.source.contains("en la app")) {
             IconButton(onClick = onDelete, modifier = Modifier.align(Alignment.TopEnd)) {
-                Icon(Md.Delete, "Borrar letra guardada", tint = Color.White.copy(alpha = 0.6f))
+                Icon(Md.Delete, "Borrar letra guardada", tint = PlayerInk.copy(alpha = 0.6f))
             }
         }
     }
@@ -224,9 +224,9 @@ private fun LyricChip(text: String, active: Boolean, onClick: () -> Unit) {
     Text(
         text,
         Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-            .background(if (active) Color.White.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.12f))
+            .background(if (active) PlayerInk.copy(alpha = 0.3f) else PlayerInk.copy(alpha = 0.12f))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
-        color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        color = PlayerInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
     )
 }
