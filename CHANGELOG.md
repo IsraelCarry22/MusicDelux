@@ -3,6 +3,12 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.8.3 -->
+## v0.8.3 — Ajuste de widgets
+
+- **Margen de 24 dp** arriba y abajo en cada widget.
+- Todas las letras de los widgets **2 sp más pequeñas** (minimalista 2×2: título 15 sp, artista 11 sp).
+
 <!-- v0.8.2 -->
 ## v0.8.2 — Widgets más finos
 

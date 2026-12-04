@@ -44,7 +44,7 @@
                     android:singleLine="true"
                     android:text="Music Delux"
                     android:textColor="#FFFFFFFF"
-                    android:textSize="15sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -55,7 +55,7 @@
                     android:singleLine="true"
                     android:text="Toca para reproducir"
                     android:textColor="#D9FFFFFF"
-                    android:textSize="12sp" />
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <ImageButton

@@ -166,8 +166,8 @@ object MusicWidget {
         val o = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
         val hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 170
         return when {
-            hDp >= 148 -> MinimalLayout(R.layout.widget_minimal, true)
-            hDp >= 122 -> MinimalLayout(R.layout.widget_minimal_compact, true)
+            hDp >= 168 -> MinimalLayout(R.layout.widget_minimal, true)
+            hDp >= 142 -> MinimalLayout(R.layout.widget_minimal_compact, true)
             else -> MinimalLayout(R.layout.widget_minimal_compact, false)
         }
     }

@@ -43,7 +43,7 @@
                 android:singleLine="true"
                 android:text="Music Delux"
                 android:textColor="#FFFFFFFF"
-                android:textSize="17sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -57,7 +57,7 @@
                 android:singleLine="true"
                 android:text="Toca para reproducir"
                 android:textColor="#E0FFFFFF"
-                android:textSize="13sp" />
+                android:textSize="11sp" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
