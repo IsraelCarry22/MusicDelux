@@ -3,6 +3,14 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.8.1 -->
+## v0.8.1 — Widgets minimalistas mejorados
+
+- **Widget minimalista 2×2** con título y artista más grandes (24 y 17 sp), botones más grandes y mejor espaciado.
+- **Ya no se recorta arriba ni abajo**: el widget mide su alto real y elige el diseño normal o el compacto (en widgets muy bajos oculta el artista).
+- Fondo difuminado dibujado a la medida de cada widget.
+- Barra minimalista 4×1 con texto más grande.
+
 <!-- v0.8.0 -->
 ## v0.8.0 — Portadas en alta calidad y navegador
 

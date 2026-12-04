@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget minimalista 2x2: portada difuminada y estirada de fondo, título, artista y controles centrados -->
+<!-- Widget minimalista 2x2 (tamaño normal): portada difuminada de fondo, título y artista grandes y controles centrados -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -18,66 +18,74 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:paddingStart="16dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="14dp">
 
         <TextView
             android:id="@+id/widget_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:gravity="center"
+            android:includeFontPadding="false"
             android:singleLine="true"
             android:text="Music Delux"
             android:textColor="#FFFFFFFF"
-            android:textSize="20sp"
+            android:textSize="24sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_artist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="8dp"
             android:ellipsize="end"
             android:gravity="center"
+            android:includeFontPadding="false"
             android:singleLine="true"
             android:text="Toca para reproducir"
-            android:textColor="#D9FFFFFF"
-            android:textSize="14sp" />
+            android:textColor="#E0FFFFFF"
+            android:textSize="17sp" />
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="18dp"
             android:gravity="center"
             android:orientation="horizontal">
 
             <ImageButton
                 android:id="@+id/widget_prev"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:padding="6dp"
-                android:background="@android:color/transparent" android:scaleType="fitCenter"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:padding="5dp"
+                android:background="@android:color/transparent"
+                android:scaleType="fitCenter"
                 android:contentDescription="Anterior"
                 android:src="@drawable/ic_w_prev_solid" />
 
             <ImageButton
                 android:id="@+id/widget_play"
-                android:layout_width="54dp"
-                android:layout_height="54dp"
-                android:layout_marginStart="22dp"
-                android:layout_marginEnd="22dp"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="26dp"
+                android:layout_marginEnd="26dp"
                 android:background="@drawable/widget_play_accent"
                 android:contentDescription="Reproducir o pausar"
-                android:padding="15dp"
+                android:padding="16dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_w_play_solid" />
 
             <ImageButton
                 android:id="@+id/widget_next"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:padding="6dp"
-                android:background="@android:color/transparent" android:scaleType="fitCenter"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:padding="5dp"
+                android:background="@android:color/transparent"
+                android:scaleType="fitCenter"
                 android:contentDescription="Siguiente"
                 android:src="@drawable/ic_w_next_solid" />
         </LinearLayout>

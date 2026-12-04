@@ -123,7 +123,16 @@ object MusicWidget {
             if (ids.isEmpty()) continue
             scope.launch {
                 mutex.withLock {
-                    val cover = coverStyle() || kind == Kind.SQUARE || kind.minimal
+                    if (kind.minimal) {
+                        // Cada widget minimalista se dibuja a su medida: así nada se recorta.
+                        for (id in ids) {
+                            val bg = background(app, state, id, kind)
+                            val views = buildViews(app, state, bg, kind, true, null, minimalLayout(app, id, kind))
+                            AppWidgetManager.getInstance(app).updateAppWidget(id, views)
+                        }
+                        return@withLock
+                    }
+                    val cover = coverStyle() || kind == Kind.SQUARE
                     val bg = if (cover) background(app, state, ids.first(), kind) else null
                     val thumb = if (kind == Kind.BAR) thumbnail(app, state) else null
                     val views = buildViews(app, state, bg, kind, cover, thumb)
@@ -149,14 +158,32 @@ object MusicWidget {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-    private fun buildViews(context: Context, s: WidgetState, bg: Bitmap?, kind: Kind, cover: Boolean, thumb: Bitmap?): RemoteViews {
-        val v = RemoteViews(context.packageName, kind.layout)
+    /** Diseño del minimalista según el alto real: normal o compacto (y sin artista si es muy bajo). */
+    private data class MinimalLayout(val layout: Int, val showArtist: Boolean)
+
+    private fun minimalLayout(context: Context, widgetId: Int, kind: Kind): MinimalLayout {
+        if (kind != Kind.MINIMAL) return MinimalLayout(kind.layout, true)
+        val o = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
+        val hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 170
+        return when {
+            hDp >= 160 -> MinimalLayout(R.layout.widget_minimal, true)
+            hDp >= 118 -> MinimalLayout(R.layout.widget_minimal_compact, true)
+            else -> MinimalLayout(R.layout.widget_minimal_compact, false)
+        }
+    }
+
+    private fun buildViews(
+        context: Context, s: WidgetState, bg: Bitmap?, kind: Kind, cover: Boolean, thumb: Bitmap?,
+        minimal: MinimalLayout? = null,
+    ): RemoteViews {
+        val v = RemoteViews(context.packageName, minimal?.layout ?: kind.layout)
         if (bg != null) v.setImageViewBitmap(R.id.widget_bg, bg) else v.setImageViewResource(R.id.widget_bg, android.R.color.transparent)
         if (kind.minimal) {
             // Minimalista: fondo propio, sin favorito ni progreso; botones rellenos.
             v.setInt(R.id.widget_root, "setBackgroundResource", if (bg != null) android.R.color.transparent else R.drawable.widget_minimal_bg)
             v.setTextViewText(R.id.widget_title, s.title)
             v.setTextViewText(R.id.widget_artist, s.artist)
+            v.setViewVisibility(R.id.widget_artist, if (minimal?.showArtist != false) android.view.View.VISIBLE else android.view.View.GONE)
             v.setImageViewResource(R.id.widget_play, if (s.playing) R.drawable.ic_w_pause_solid else R.drawable.ic_w_play_solid)
             v.setOnClickPendingIntent(R.id.widget_play, pending(context, ACTION_PLAY, 1))
             v.setOnClickPendingIntent(R.id.widget_next, pending(context, ACTION_NEXT, 2))
