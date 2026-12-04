@@ -1,0 +1,74 @@
+# Historial de versiones
+
+Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
+(o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
+
+<!-- v0.6.0 -->
+## v0.6.0 — Actualizaciones automáticas
+
+- **Buscar actualizaciones**: nueva sección en Ajustes que revisa GitHub y avisa cuando hay una versión nueva.
+- Muestra las novedades y pregunta si quieres **Instalar**, **Ahora no** u **Omitir esta versión**.
+- La descarga verifica el archivo y abre el instalador de Android; tus listas, favoritos y ajustes se conservan.
+- Revisión automática al abrir la app (máximo dos veces al día), con un punto de aviso en el icono de Ajustes. Se puede desactivar.
+- Privacidad: Internet se usa **solo** para buscar y descargar actualizaciones. Tu música, letras y portadas siguen siendo locales.
+
+<!-- v0.5.0 -->
+## v0.5.0 — Funciones extra sin conexión
+
+- **Guardar etiquetas dentro del archivo** (MP3, FLAC, M4A, OGG, WAV…), incluida la portada personalizada; también todas a la vez desde Ajustes.
+- **Normalizar volumen**: mide cada canción (LUFS, BS.1770) y baja las más fuertes para que todas suenen parecido.
+- **Sin pausas** entre pistas seguidas del mismo álbum y opción para **saltar silencios**.
+- **Tu año en música**: resumen anual en tarjetas (minutos, canción y artistas del año, géneros, mes a mes, hábitos, rachas) para compartir como imagen.
+- **Listas inteligentes con reglas** (género, artista, año, reproducciones, última vez escuchada, favorita…) que se actualizan solas.
+- **Buscar duplicados** y borrar las copias de menor calidad.
+- **Visualizador** de audio (barras o rayos alrededor del vinilo), sin permiso de micrófono.
+- **Repetir tramo A‑B** desde el reproductor.
+- **Modo karaoke**: la letra se va pintando mientras suena (palabra por palabra con LRC mejorado).
+- **Respaldo y restauración** en un .zip: listas, favoritos, estadísticas, letras, portadas, ajustes y ecualizador.
+- **Android Auto** y **widgets nuevos**: barra 4×1 y portada 2×2, con opción de fondo transparente.
+- **Temas**: 8 colores de acento, acento automático según la portada y modo negro puro (AMOLED).
+
+<!-- v0.4.0 -->
+## v0.4.0 — Iconos nuevos y ecualizador de 10 bandas
+
+- **Iconos minimalistas** de trazo fino en toda la app, el widget y la notificación.
+- **Ecualizador de 5 o 10 bandas** (31 Hz – 16 kHz, ±15 dB, pasos de 0.5 dB) con escala y valores por banda.
+- Presets propios en dos filas: Personalizado, Normal, Rock, Baile, Pop, R&B, Refuerzo de graves, Electrónico, Plano, Clásico, Jazz, Hip hop, Vocal y Metal.
+- Preset **Rock**: 31 Hz +5 · 62 +2 · 125 −3 · 250 −6 · 500 −3 · 1k +3 · 2k +6 · 4k +8 · 8k +8 · 16k +8.
+- Tus ajustes "Personalizado" se guardan aparte; limitador para evitar distorsión con realces fuertes.
+
+<!-- v0.3.1 -->
+## v0.3.1 — Correcciones
+
+- **Mis favoritos** y todas las listas: botón **Orden** (original, título, artista, álbum, recién añadidas) junto a los filtros de género, artista y álbum.
+- **Barra A–Z** también en favoritos, listas, mixes, álbumes, artistas, géneros y carpetas.
+- **Corazón de favoritos** y botón de detener en los controles multimedia de Android (notificación y ajustes rápidos).
+- Portadas personalizadas visibles en la notificación.
+
+<!-- v0.3.0 -->
+## v0.3.0 — Menú de canción y edición
+
+- **Menú de canción nuevo**: detalles, compartir, *Establecer como tono*, *Cambiar portada*, *Editar etiquetas*, velocidad, temporizador, eliminar del dispositivo y volumen.
+- **Detalles** de la canción (formato, tasa de bits, ruta…) con botones Editar / Aceptar.
+- **Editar etiquetas** (título, artista, álbum, género, año, pista) y **portada personalizada**, con opción de restablecer.
+- **Widget 4×2** con la portada estirada y difuminada, controles, progreso, favorito y detener.
+- Filtros de género / artista / álbum también en *Mis favoritos* y en cada lista propia.
+
+<!-- v0.2.0 -->
+## v0.2.0 — Inicio tipo mix y fundido cruzado
+
+- **Pantalla de inicio** con *Tus mixes*, Recomendados, Recién agregadas, Lo más escuchado del mes y de siempre, Tus artistas y "Tu mes en música".
+- **Filtros** por género, artista y álbum en todas las pestañas, y **barra A–Z** para saltar por letra.
+- **Fundido cruzado real** entre canciones (0–12 s) y entrada suave al cambiar de canción.
+- **Animaciones** al añadir a favoritos, listas o cola.
+- Reproductor con Ecualizador · Letras · Cola abajo y el resto en el menú ⋯.
+- Textos e iconos en blanco.
+
+<!-- v0.1.0 -->
+## v0.1.0 — Primera versión
+
+- Reproductor de música local para Android, sin conexión.
+- Biblioteca automática: canciones, listas, carpetas, álbumes, artistas y géneros; búsqueda sin acentos; ocultar carpetas y audios cortos.
+- Listas automáticas (favoritos, últimos agregados, recientes, más reproducidos) y listas propias.
+- Reproductor con color de la portada, modo vinilo, aleatorio, repetir, cola editable, mini‑reproductor y controles en la notificación.
+- **Letras sincronizadas** (.lrc, incrustadas o pegadas), **ecualizador** con efectos, **velocidad y tono**, **temporizador de apagado**.

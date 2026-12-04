@@ -1,0 +1,15 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+
+# APKs (se publican en GitHub Releases, no en el código)
+*.apk
+*.aab
+# Claves de firma
+*.jks
+*.keystore
+keystore.properties

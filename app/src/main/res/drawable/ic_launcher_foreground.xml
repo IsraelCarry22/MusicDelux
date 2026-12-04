@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Disco -->
+    <path android:pathData="M54,26a28,28 0,1 1,0 56a28,28 0,1 1,0 -56z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="30" android:startY="28"
+                android:endX="80" android:endY="82">
+                <item android:offset="0" android:color="#FFFF7A2F" />
+                <item android:offset="1" android:color="#FFE8243C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#33000000" android:pathData="M54,34a20,20 0,1 1,0 40a20,20 0,1 1,0 -40z" />
+    <!-- Nota musical -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M58,38 L68,41 L68,47 L60,44.6 L60,64 A6,6 0 1,1 56,58.4 L56,40 Z" />
+</vector>
