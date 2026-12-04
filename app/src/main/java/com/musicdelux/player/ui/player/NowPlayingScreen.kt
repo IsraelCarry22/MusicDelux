@@ -90,7 +90,6 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val timerEnd by c.sleepTimer.endsAt.collectAsStateWithLifecycle()
     val params by p.playbackParameters.collectAsStateWithLifecycle()
     val color by rememberArtworkColor(song)
-    val visualizer by c.prefs.visualizer.collectAsStateWithLifecycle()
     val abA by p.abA.collectAsStateWithLifecycle()
     val abB by p.abB.collectAsStateWithLifecycle()
 
@@ -147,7 +146,6 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                         LyricsView(s, position, Modifier.fillMaxSize())
                     } else {
                         Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { showLyrics = true }, contentAlignment = Alignment.Center) {
-                            if (vinyl && visualizer && playing) RadialVisualizer(Color.White, Modifier.fillMaxWidth().aspectRatio(1f))
                             if (vinyl) VinylArt(s, playing) else CoverArt(s, playing)
                         }
                     }
@@ -176,9 +174,6 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                 }
             }
 
-            if (visualizer && !vinyl && !showLyrics) {
-                BarVisualizer(Color.White, Modifier.fillMaxWidth().height(if (playing) 34.dp else 6.dp).padding(top = 6.dp))
-            }
             Spacer(Modifier.height(12.dp))
             SeekBar(position, duration, abA, abB, onSeek = p::seekTo, onBack = { p.seekBy(-10_000) }, onForward = { p.seekBy(10_000) })
             Spacer(Modifier.height(8.dp))
@@ -211,7 +206,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             // Herramientas
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                ToolButton(Md.Tune, if (eqOn) "EQ activo" else "Ecualizador", eqOn) { onClose(); actions.navigate(Routes.EQUALIZER) }
+                ToolButton(Md.Tune, if (eqOn) "Ecualizador (activo)" else "Ecualizador", eqOn) { onClose(); actions.navigate(Routes.EQUALIZER) }
                 ToolButton(Md.Lyrics, "Letras", showLyrics) { showLyrics = !showLyrics }
                 ToolButton(Md.QueueMusic, "Cola", false) { sheet = PlayerSheet.QUEUE }
             }
@@ -232,12 +227,9 @@ fun speedLabel(speed: Float): String =
 
 @Composable
 private fun ToolButton(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
-    Column(
-        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, label, tint = if (active) Palette.Accent else Color.White.copy(alpha = 0.85f))
-        Text(label, fontSize = 11.sp, color = if (active) Palette.Accent else Color.White.copy(alpha = 0.7f))
+    // Solo el icono (la etiqueta queda para lectores de pantalla).
+    IconButton(onClick = onClick, modifier = Modifier.size(52.dp)) {
+        Icon(icon, label, tint = if (active) Palette.Accent else Color.White.copy(alpha = 0.85f), modifier = Modifier.size(26.dp))
     }
 }
 

@@ -11,11 +11,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import android.content.Context
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
-import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
@@ -68,7 +63,6 @@ class PlaybackService : MediaLibraryService() {
 
     private var session: MediaLibrarySession? = null
     private val tree by lazy { LibraryTree(container.repository) }
-    private val sinks = HashMap<ExoPlayer, AudioSpectrum.Sink>()
     /** Volumen elegido por el usuario/temporizador; se multiplica por la normalización. */
     private var userVolume = 1f
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -86,25 +80,12 @@ class PlaybackService : MediaLibraryService() {
         .build()
 
     private fun buildPlayer(handleFocus: Boolean, audioSessionId: Int): ExoPlayer {
-        val sink = AudioSpectrum.Sink()
-        // El audio decodificado pasa por el visualizador antes de sonar (sin permiso de micrófono).
-        val renderers = object : DefaultRenderersFactory(this) {
-            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
-                DefaultAudioSink.Builder(context)
-                    .setEnableFloatOutput(enableFloatOutput)
-                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessors(arrayOf(TeeAudioProcessor(sink)))
-                    .build()
-        }
-        return ExoPlayer.Builder(this, renderers)
+        return ExoPlayer.Builder(this)
             .setAudioAttributes(attrs, handleFocus)
             .setHandleAudioBecomingNoisy(true) // pausa al desconectar audífonos
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
-            .also {
-                it.audioSessionId = audioSessionId
-                sinks[it] = sink
-            }
+            .also { it.audioSessionId = audioSessionId }
     }
 
     // ---------------- Volumen (normalización + usuario) ----------------
@@ -145,7 +126,6 @@ class PlaybackService : MediaLibraryService() {
         effects.attach(audioSession)
 
         listOf(active, standby).forEach { it.addListener(listenerFor(it)) }
-        AudioSpectrum.activeSink = sinks[active]
 
         val openApp = PendingIntent.getActivity(
             this, 0,
@@ -399,7 +379,6 @@ class PlaybackService : MediaLibraryService() {
         next.prepare()
         next.play()
         session?.player = next
-        AudioSpectrum.activeSink = sinks[next]
         pushWidget()
         updateFavoriteButton()
 
@@ -500,8 +479,6 @@ class PlaybackService : MediaLibraryService() {
         session = null
         if (::active.isInitialized) active.release()
         if (::standby.isInitialized) standby.release()
-        AudioSpectrum.activeSink = null
-        AudioSpectrum.reset()
         container.effects.release()
         container.effects.auxBinder = null
         super.onDestroy()

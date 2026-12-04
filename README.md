@@ -15,6 +15,13 @@ Novedades de cada versión: [CHANGELOG.md](CHANGELOG.md).
 **Stack:** Kotlin · Jetpack Compose (Material 3) · Media3/ExoPlayer · Room · Coil · Palette.
 `minSdk 26` (Android 8) · `targetSdk 35`.
 
+## Novedades v0.7
+
+- **Aleatorio real**: la cola se revuelve y muestra lo que sonará después; al desactivarlo vuelve el orden original.
+- **Cola arrastrable**: mantén pulsada una canción (o usa las rayitas) y arrástrala a su nuevo lugar.
+- Al tocar una canción se abre el reproductor; botones de Ecualizador · Letras · Cola solo con icono.
+- **Widgets minimalistas** 2×2 y 4×1 con la portada difuminada de fondo. Se quitó el visualizador.
+
 ## Novedades v0.6
 
 - **Actualizaciones**: Ajustes revisa GitHub, muestra las novedades y te pregunta si quieres instalar la versión nueva.
@@ -28,7 +35,6 @@ Novedades de cada versión: [CHANGELOG.md](CHANGELOG.md).
 - **Tu año en música**: resumen anual en tarjetas (minutos, canción y artistas del año, géneros, mes a mes, hábitos, racha) para compartir como imagen.
 - **Listas inteligentes con reglas** (género, artista, año, reproducciones, última vez, favorita…) que se actualizan solas.
 - **Buscar duplicados** y borrar las copias de menor calidad.
-- **Visualizador** (barras bajo la portada o rayos alrededor del vinilo) sin permiso de micrófono.
 - **Repetir tramo A‑B** desde el botón de arriba a la derecha del reproductor.
 - **Modo karaoke** con la letra "pintándose" (palabra por palabra si el .lrc lo trae).
 - **Respaldo y restauración** en un .zip (listas, favoritos, estadísticas, letras, portadas, ajustes y ecualizador).

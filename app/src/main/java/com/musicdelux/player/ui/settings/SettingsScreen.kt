@@ -88,7 +88,6 @@ fun SettingsScreen() {
     val analyzing by c.loudness.progress.collectAsStateWithLifecycle()
     val gapless by c.prefs.gaplessAlbums.collectAsStateWithLifecycle()
     val skipSilence by c.prefs.skipSilence.collectAsStateWithLifecycle()
-    val visualizer by c.prefs.visualizer.collectAsStateWithLifecycle()
     val accent by c.prefs.accent.collectAsStateWithLifecycle()
     val amoled by c.prefs.amoled.collectAsStateWithLifecycle()
     val widgetCover by c.prefs.widgetCover.collectAsStateWithLifecycle()
@@ -207,8 +206,6 @@ fun SettingsScreen() {
                 trailing = { Switch(gapless, c.prefs::setGaplessAlbums, colors = switchColors) }) { c.prefs.setGaplessAlbums(!gapless) }
             Item(Md.Speed, "Saltar silencios", "Recorta los silencios largos al inicio, final o entre pistas",
                 trailing = { Switch(skipSilence, c.prefs::setSkipSilence, colors = switchColors) }) { c.prefs.setSkipSilence(!skipSilence) }
-            Item(Md.Equalizer, "Visualizador", "Barras que bailan con la música en el reproductor",
-                trailing = { Switch(visualizer, c.prefs::setVisualizer, colors = switchColors) }) { c.prefs.setVisualizer(!visualizer) }
             Item(Md.Tune, "Ecualizador y efectos", "Bandas, graves, virtualizador, reverberación") { actions.navigate(Routes.EQUALIZER) }
             Item(Md.Bedtime, "Temporizador de apagado", "Detén la música automáticamente") { timerSheet = true }
 

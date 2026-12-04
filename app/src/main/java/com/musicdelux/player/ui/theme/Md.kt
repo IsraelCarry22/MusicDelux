@@ -101,6 +101,7 @@ object Md {
     val KeyboardArrowDown by lazy { icon("Down", s("M6 9.5l6 6 6-6")) }
     val KeyboardArrowUp by lazy { icon("Up", s("M6 14.5l6-6 6 6")) }
     val ArrowDropDown by lazy { icon("DropDown", fs("M8.5 10.5h7L12 14.5Z")) }
+    val DragHandle by lazy { icon("DragHandle", s("M5 9h14M5 15h14")) }
     val Close by lazy { icon("Close", s("M6.5 6.5l11 11M17.5 6.5l-11 11")) }
     val Add by lazy { icon("Add", s("M12 5v14M5 12h14")) }
     val MoreHoriz by lazy { icon("More", f(circle(5.5f, 12f, 1.4f)), f(circle(12f, 12f, 1.4f)), f(circle(18.5f, 12f, 1.4f))) }

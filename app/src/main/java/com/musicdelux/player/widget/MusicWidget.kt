@@ -68,11 +68,13 @@ object MusicWidget {
     private val mutex = Mutex()
     private val cache = HashMap<Kind, Pair<String, Bitmap?>>()
 
-    /** Tipos de widget: grande 4×2, barra 4×1 y portada 2×2. */
-    enum class Kind(val provider: Class<*>, val layout: Int) {
+    /** Tipos de widget: grande 4×2, barra 4×1, portada 2×2 y los minimalistas 2×2 y 4×1. */
+    enum class Kind(val provider: Class<*>, val layout: Int, val minimal: Boolean = false) {
         BIG(MusicWidgetProvider::class.java, R.layout.widget_player),
         BAR(MusicWidgetBarProvider::class.java, R.layout.widget_bar),
         SQUARE(MusicWidgetSquareProvider::class.java, R.layout.widget_square),
+        MINIMAL(MusicWidgetMinimalProvider::class.java, R.layout.widget_minimal, minimal = true),
+        MINIMAL_BAR(MusicWidgetMinimalBarProvider::class.java, R.layout.widget_minimal_bar, minimal = true),
     }
 
     private fun ids(context: Context, kind: Kind): IntArray =
@@ -121,7 +123,7 @@ object MusicWidget {
             if (ids.isEmpty()) continue
             scope.launch {
                 mutex.withLock {
-                    val cover = coverStyle() || kind == Kind.SQUARE
+                    val cover = coverStyle() || kind == Kind.SQUARE || kind.minimal
                     val bg = if (cover) background(app, state, ids.first(), kind) else null
                     val thumb = if (kind == Kind.BAR) thumbnail(app, state) else null
                     val views = buildViews(app, state, bg, kind, cover, thumb)
@@ -150,6 +152,18 @@ object MusicWidget {
     private fun buildViews(context: Context, s: WidgetState, bg: Bitmap?, kind: Kind, cover: Boolean, thumb: Bitmap?): RemoteViews {
         val v = RemoteViews(context.packageName, kind.layout)
         if (bg != null) v.setImageViewBitmap(R.id.widget_bg, bg) else v.setImageViewResource(R.id.widget_bg, android.R.color.transparent)
+        if (kind.minimal) {
+            // Minimalista: fondo propio, sin favorito ni progreso; botones rellenos.
+            v.setInt(R.id.widget_root, "setBackgroundResource", if (bg != null) android.R.color.transparent else R.drawable.widget_minimal_bg)
+            v.setTextViewText(R.id.widget_title, s.title)
+            v.setTextViewText(R.id.widget_artist, s.artist)
+            v.setImageViewResource(R.id.widget_play, if (s.playing) R.drawable.ic_w_pause_solid else R.drawable.ic_w_play_solid)
+            v.setOnClickPendingIntent(R.id.widget_play, pending(context, ACTION_PLAY, 1))
+            v.setOnClickPendingIntent(R.id.widget_next, pending(context, ACTION_NEXT, 2))
+            v.setOnClickPendingIntent(R.id.widget_prev, pending(context, ACTION_PREV, 3))
+            v.setOnClickPendingIntent(R.id.widget_root, openApp(context))
+            return v
+        }
         v.setInt(R.id.widget_root, "setBackgroundResource", if (cover) R.drawable.widget_fallback_bg else R.drawable.widget_glass_bg)
         if (kind == Kind.BAR) {
             if (thumb != null) v.setImageViewBitmap(R.id.widget_cover, thumb) else v.setImageViewResource(R.id.widget_cover, R.drawable.ic_w_note)
@@ -166,13 +180,14 @@ object MusicWidget {
             v.setProgressBar(R.id.widget_progress, 1000, s.progress, false)
             v.setOnClickPendingIntent(R.id.widget_close, pending(context, ACTION_CLOSE, 5))
         }
-        val open = PendingIntent.getActivity(
-            context, 6, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        v.setOnClickPendingIntent(R.id.widget_root, open)
+        v.setOnClickPendingIntent(R.id.widget_root, openApp(context))
         return v
     }
+
+    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 6, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     /** Tamaño del widget en píxeles según lo que reporta el launcher. */
     private fun sizePx(context: Context, widgetId: Int): Pair<Int, Int> {
@@ -204,7 +219,11 @@ object MusicWidget {
         val bmp = withContext(Dispatchers.IO) {
             val cover = ArtworkFetcher.load(context, artworkOf(s), 640)
             val radius = 24f * d * (w / (d * 320f)).coerceIn(0.6f, 1f)
-            if (kind == Kind.SQUARE) renderSquare(cover, w, h, 22f * d) else render(cover, w, h, radius)
+            when {
+                kind.minimal -> renderBlurred(cover, w, h, 28f * d * (w / (d * 160f)).coerceIn(0.7f, 1f))
+                kind == Kind.SQUARE -> renderSquare(cover, w, h, 22f * d)
+                else -> render(cover, w, h, radius)
+            }
         }
         cache[kind] = key to bmp
         return bmp
@@ -229,6 +248,68 @@ object MusicWidget {
         }
         thumbKey = key; thumbBmp = bmp
         return bmp
+    }
+
+    /**
+     * Widgets minimalistas: la portada estirada a todo el widget y muy difuminada, con el centro
+     * más oscuro para que el título, el artista y los botones se lean bien.
+     */
+    private fun renderBlurred(cover: Bitmap?, w: Int, h: Int, radius: Float): Bitmap {
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(out)
+        val rect = RectF(0f, 0f, w.toFloat(), h.toFloat())
+        cv.clipPath(Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) })
+        if (cover == null) {
+            cv.drawRect(rect, Paint().apply {
+                shader = LinearGradient(0f, 0f, 0f, h.toFloat(), 0xFF3A3631.toInt(), 0xFF1B1A19.toInt(), Shader.TileMode.CLAMP)
+            })
+            return out
+        }
+        // Difuminado: reducir mucho, desenfocar la miniatura y volver a estirarla (suave y barato).
+        val tw = 40
+        val th = max(1, (tw * h / w.toFloat()).roundToInt()).coerceAtMost(80)
+        val tiny = boxBlur(Bitmap.createScaledBitmap(cover, tw, th, true), 3, 3)
+        val mid = Bitmap.createScaledBitmap(tiny, tw * 4, th * 4, true)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        cv.drawBitmap(mid, null, rect, paint)
+        cv.drawColor(0x33000000) // un poco más oscuro en general
+        cv.drawRect(rect, Paint().apply {
+            shader = android.graphics.RadialGradient(
+                w / 2f, h / 2f, max(w, h) * 0.6f,
+                intArrayOf(0x8C000000.toInt(), 0x40000000, 0x14000000), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP,
+            )
+        })
+        tiny.recycle(); mid.recycle()
+        return out
+    }
+
+    /** Desenfoque de caja (varias pasadas ≈ gaussiano) sobre una miniatura. */
+    private fun boxBlur(src: Bitmap, r: Int, passes: Int): Bitmap {
+        val w = src.width; val h = src.height
+        val px = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
+        val tmp = IntArray(w * h)
+        fun pass(input: IntArray, output: IntArray, horizontal: Boolean) {
+            val len = if (horizontal) w else h
+            val lines = if (horizontal) h else w
+            for (line in 0 until lines) {
+                for (i in 0 until len) {
+                    var a = 0; var rr = 0; var g = 0; var b = 0; var n = 0
+                    for (k in -r..r) {
+                        val j = (i + k).coerceIn(0, len - 1)
+                        val c = if (horizontal) input[line * w + j] else input[j * w + line]
+                        a += c ushr 24; rr += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF; n++
+                    }
+                    val idx = if (horizontal) line * w + i else i * w + line
+                    output[idx] = ((a / n) shl 24) or ((rr / n) shl 16) or ((g / n) shl 8) or (b / n)
+                }
+            }
+        }
+        repeat(passes) {
+            pass(px, tmp, true); pass(tmp, px, false)
+        }
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.setPixels(px, 0, w, 0, 0, w, h)
+        return out
     }
 
     /** Portada nítida a todo el widget con sombra abajo para el texto. */
@@ -335,3 +416,9 @@ class MusicWidgetBarProvider : MusicWidgetProvider()
 
 /** Widget 2×2 (portada completa). */
 class MusicWidgetSquareProvider : MusicWidgetProvider()
+
+/** Widget minimalista 2×2: portada difuminada, título, artista y controles. */
+class MusicWidgetMinimalProvider : MusicWidgetProvider()
+
+/** Widget minimalista 4×1. */
+class MusicWidgetMinimalBarProvider : MusicWidgetProvider()

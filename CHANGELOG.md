@@ -3,6 +3,16 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.7.0 -->
+## v0.7.0 — Cola arrastrable, aleatorio real y widgets minimalistas
+
+- **Aleatorio de verdad**: al activarlo, la cola se revuelve y muestra en orden exactamente lo que sonará después. Al desactivarlo vuelve el orden original, sin cortar la canción actual.
+- **Cola nueva**: para mover una canción, arrástrala desde las rayitas (o mantén pulsada la fila) hasta donde quieras; la lista se desplaza sola en los bordes. Sin botones de subir, bajar ni quitar.
+- **El reproductor se abre** al tocar una canción, además de empezar a sonar.
+- Botones de **Ecualizador, Letras y Cola** solo con icono.
+- **Widgets minimalistas** nuevos: 2×2 y barra 4×1 con la portada difuminada y estirada de fondo, título, artista y controles (botón de reproducir con degradado).
+- Se quitó el visualizador de audio.
+
 <!-- v0.6.0 -->
 ## v0.6.0 — Actualizaciones automáticas
 

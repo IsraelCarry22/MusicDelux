@@ -2,6 +2,16 @@ package com.musicdelux.player.ui.player
 
 import com.musicdelux.player.ui.theme.Md
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,34 +69,130 @@ import com.musicdelux.player.ui.Routes
 import com.musicdelux.player.ui.components.LocalActions
 import com.musicdelux.player.ui.components.MenuItem
 
+/** Elemento de la cola con una clave estable (la misma canción puede estar dos veces). */
+private data class QueueEntry(val key: String, val song: Song)
+
+private fun entriesOf(queue: List<Song>): List<QueueEntry> {
+    val seen = HashMap<Long, Int>()
+    return queue.map { s -> val n = seen.merge(s.id, 1, Int::plus)!!; QueueEntry("${s.id}#$n", s) }
+}
+
+/**
+ * Cola de reproducción. Para mover una canción se arrastra (desde las rayitas, o manteniendo
+ * pulsada la fila) hasta la posición deseada; la lista se desplaza sola al llegar a los bordes.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueSheet(onDismiss: () -> Unit) {
     val p = LocalContainer.current.player
     val queue by p.queue.collectAsStateWithLifecycle()
     val index by p.currentIndex.collectAsStateWithLifecycle()
+    val shuffle by p.shuffle.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    LaunchedEffect(Unit) { listState.scrollToItem(index.coerceAtLeast(0)) }
+    LaunchedEffect(Unit) { listState.scrollToItem((index - 1).coerceAtLeast(0)) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Palette.Surface) {
+    val serverEntries = remember(queue) { entriesOf(queue) }
+    val currentKey = serverEntries.getOrNull(index)?.key
+    var entries by remember { mutableStateOf(serverEntries) }
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var dragFrom by remember { mutableIntStateOf(-1) }
+    var dragDelta by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(serverEntries) { if (dragKey == null) entries = serverEntries }
+
+    /** Si el centro de la fila arrastrada pasa sobre otra, intercambia posiciones. */
+    fun checkSwap() {
+        val key = dragKey ?: return
+        val visible = listState.layoutInfo.visibleItemsInfo
+        val cur = visible.firstOrNull { it.key == key } ?: return
+        val middle = cur.offset + dragDelta + cur.size / 2f
+        val target = visible.firstOrNull { it.key != key && middle >= it.offset && middle <= it.offset + it.size } ?: return
+        entries = entries.toMutableList().apply { add(target.index, removeAt(cur.index)) }
+        dragDelta += cur.offset - target.offset
+    }
+
+    fun endDrag() {
+        val key = dragKey ?: return
+        val to = entries.indexOfFirst { it.key == key }
+        if (dragFrom >= 0 && to >= 0 && to != dragFrom) p.moveQueueItem(dragFrom, to)
+        dragKey = null; dragDelta = 0f; dragFrom = -1
+    }
+
+    // Desplazamiento automático al arrastrar cerca de los bordes.
+    LaunchedEffect(dragKey) {
+        while (dragKey != null) {
+            val info = listState.layoutInfo
+            val cur = info.visibleItemsInfo.firstOrNull { it.key == dragKey }
+            if (cur != null) {
+                val top = cur.offset + dragDelta
+                val bottom = top + cur.size
+                val edge = cur.size * 0.6f
+                val speed = when {
+                    top < info.viewportStartOffset + edge -> -((info.viewportStartOffset + edge - top) / edge).coerceAtMost(1f) * 22f
+                    bottom > info.viewportEndOffset - edge -> ((bottom - info.viewportEndOffset + edge) / edge).coerceAtMost(1f) * 22f
+                    else -> 0f
+                }
+                if (speed != 0f) {
+                    val moved = listState.scrollBy(speed)
+                    dragDelta += moved
+                    checkSwap()
+                }
+            }
+            delay(16)
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Palette.Surface,
+    ) {
         Column(Modifier.fillMaxHeight(0.85f).navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Cola de reproducción", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "${songsLabel(queue.size)} · ${formatTotal(queue.drop(index + 1).sumOf { it.duration })} restantes",
+                        "${songsLabel(queue.size)} · ${formatTotal(queue.drop(index + 1).sumOf { it.duration })} restantes" +
+                            if (shuffle) " · aleatorio" else "",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                IconButton(onClick = p::toggleShuffle) {
+                    Icon(Md.Shuffle, "Aleatorio", tint = if (shuffle) Palette.Accent else Palette.TextSecondary)
+                }
             }
-            Spacer(Modifier.height(8.dp))
+            Text(
+                "Mantén pulsada o arrastra una canción para cambiarla de lugar",
+                Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary,
+            )
             LazyColumn(state = listState) {
-                itemsIndexed(queue, key = { i, s -> "$i-${s.id}" }) { i, s ->
-                    val current = i == index
+                itemsIndexed(entries, key = { _, e -> e.key }) { i, e ->
+                    val s = e.song
+                    val current = e.key == currentKey
+                    val dragged = e.key == dragKey
+                    val elevation by animateDpAsState(if (dragged) 10.dp else 0.dp, label = "lift")
+                    val dragModifier = Modifier.pointerInput(e.key) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { dragKey = e.key; dragFrom = entries.indexOfFirst { it.key == e.key }; dragDelta = 0f },
+                            onDrag = { change, amount -> change.consume(); dragDelta += amount.y; checkSwap() },
+                            onDragEnd = ::endDrag,
+                            onDragCancel = ::endDrag,
+                        )
+                    }
                     Row(
-                        Modifier.fillMaxWidth()
-                            .background(if (current) Palette.Accent.copy(alpha = 0.12f) else Palette.Surface)
-                            .clickable { p.skipToQueueIndex(i) }
+                        (if (dragged) Modifier.zIndex(1f) else Modifier.animateItem())
+                            .graphicsLayer { translationY = if (dragged) dragDelta else 0f }
+                            .shadow(elevation, RoundedCornerShape(12.dp))
+                            .fillMaxWidth()
+                            .background(
+                                when {
+                                    dragged -> Palette.SurfaceHigh
+                                    current -> Palette.Accent.copy(alpha = 0.12f)
+                                    else -> Palette.Surface
+                                }
+                            )
+                            .then(dragModifier)
+                            .clickable { queue.indices.firstOrNull { serverEntries[it].key == e.key }?.let(p::skipToQueueIndex) }
                             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -98,11 +204,20 @@ fun QueueSheet(onDismiss: () -> Unit) {
                             Text("${s.displayArtist} · ${formatTime(s.duration)}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                                 color = Palette.TextSecondary)
                         }
-                        if (current) Icon(Md.GraphicEq, null, tint = Palette.Accent, modifier = Modifier.padding(horizontal = 8.dp))
-                        else {
-                            IconButton(enabled = i > 0, onClick = { p.moveQueueItem(i, i - 1) }) { Icon(Md.KeyboardArrowUp, "Subir") }
-                            IconButton(enabled = i < queue.lastIndex, onClick = { p.moveQueueItem(i, i + 1) }) { Icon(Md.KeyboardArrowDown, "Bajar") }
-                            IconButton(onClick = { p.removeFromQueue(i) }) { Icon(Md.Close, "Quitar", tint = Palette.TextSecondary) }
+                        if (current) Icon(Md.GraphicEq, null, tint = Palette.Accent, modifier = Modifier.padding(horizontal = 6.dp))
+                        // Asa de arrastre: aquí el arrastre empieza al instante.
+                        Box(
+                            Modifier.size(44.dp).pointerInput(e.key) {
+                                detectDragGestures(
+                                    onDragStart = { dragKey = e.key; dragFrom = entries.indexOfFirst { it.key == e.key }; dragDelta = 0f },
+                                    onDrag = { change, amount -> change.consume(); dragDelta += amount.y; checkSwap() },
+                                    onDragEnd = ::endDrag,
+                                    onDragCancel = ::endDrag,
+                                )
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Md.DragHandle, "Arrastrar para mover", tint = if (dragged) Palette.Accent else Palette.TextSecondary)
                         }
                     }
                 }

@@ -101,5 +101,28 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/music_widget_square_info" />
         </receiver>
+        <receiver
+            android:name=".widget.MusicWidgetMinimalProvider"
+            android:exported="false"
+            android:label="Music Delux · minimalista">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_widget_minimal_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MusicWidgetMinimalBarProvider"
+            android:exported="false"
+            android:label="Music Delux · minimalista barra">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_widget_minimal_bar_info" />
+        </receiver>
     </application>
 </manifest>

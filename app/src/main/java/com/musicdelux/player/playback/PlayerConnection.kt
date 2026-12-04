@@ -8,6 +8,9 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.musicdelux.player.data.MusicRepository
+import com.musicdelux.player.data.Prefs
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import com.musicdelux.player.data.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -23,6 +26,7 @@ import kotlinx.coroutines.launch
 class PlayerConnection(
     private val context: Context,
     private val repo: MusicRepository,
+    private val prefs: Prefs,
     private val scope: CoroutineScope,
 ) {
     private var controller: MediaController? = null
@@ -33,8 +37,17 @@ class PlayerConnection(
     val currentSong: StateFlow<Song?> = _current.asStateFlow()
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
-    private val _shuffle = MutableStateFlow(false)
+    /**
+     * Aleatorio "de verdad": en vez de un orden oculto, la cola se revuelve, así la lista de la cola
+     * muestra exactamente lo que sonará después. Al desactivarlo se recupera el orden original.
+     */
+    private val _shuffle = MutableStateFlow(prefs.shuffleOn)
     val shuffle: StateFlow<Boolean> = _shuffle.asStateFlow()
+    private var original: List<Long> = if (prefs.shuffleOn) prefs.shuffleOriginal else emptyList()
+
+    /** Se emite al empezar a reproducir algo desde la app: la UI abre el reproductor. */
+    private val _openRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val openRequests: SharedFlow<Unit> = _openRequests
     private val _repeat = MutableStateFlow(Player.REPEAT_MODE_OFF)
     val repeatMode: StateFlow<Int> = _repeat.asStateFlow()
     private val _queue = MutableStateFlow<List<Song>>(emptyList())
@@ -64,6 +77,15 @@ class PlayerConnection(
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             sync(player)
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            // Aleatorio activado desde fuera (auriculares, Android Auto…): lo convertimos en cola revuelta.
+            val c = controller ?: return
+            if (shuffleModeEnabled) {
+                c.shuffleModeEnabled = false
+                if (!_shuffle.value) applyShuffle(c, true)
+            }
         }
     }
 
@@ -97,7 +119,6 @@ class PlayerConnection(
         _current.value = currentId?.let(repo::song)
         _index.value = _queue.value.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
         _isPlaying.value = p.isPlaying || (p.playWhenReady && p.playbackState == Player.STATE_BUFFERING)
-        _shuffle.value = p.shuffleModeEnabled
         _repeat.value = p.repeatMode
         _duration.value = p.duration.takeIf { it > 0 } ?: (_current.value?.duration ?: 0L)
         _params.value = p.playbackParameters
@@ -105,18 +126,62 @@ class PlayerConnection(
 
     // ---------- Acciones ----------
 
-    fun playSongs(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false) {
+    /**
+     * Reproduce [songs] empezando por [startIndex]. Con aleatorio activo (o [shuffle] = true) la canción
+     * elegida suena primero y el resto se revuelve en la cola. [open] abre la pantalla del reproductor.
+     */
+    fun playSongs(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean? = null, open: Boolean = true) {
         if (songs.isEmpty()) return
+        val on = shuffle ?: _shuffle.value
         withController { c ->
-            c.shuffleModeEnabled = shuffle
-            val start = if (shuffle) songs.indices.random() else startIndex.coerceIn(songs.indices)
-            c.setMediaItems(songs.map { it.toMediaItem() }, start, 0L)
+            c.shuffleModeEnabled = false
+            val first = if (shuffle == true) songs.indices.random() else startIndex.coerceIn(songs.indices)
+            val list = if (on) listOf(songs[first]) + songs.filterIndexed { i, _ -> i != first }.shuffled() else songs
+            setShuffleState(on, songs.map { it.id })
+            c.setMediaItems(list.map { it.toMediaItem() }, if (on) 0 else first, 0L)
             c.prepare()
             c.play()
         }
+        if (open) _openRequests.tryEmit(Unit)
     }
 
     fun shuffleAll(songs: List<Song>) = playSongs(songs, shuffle = true)
+
+    private fun setShuffleState(on: Boolean, orig: List<Long>) {
+        _shuffle.value = on
+        original = if (on) orig else emptyList()
+        prefs.shuffleOn = on
+        prefs.shuffleOriginal = original
+    }
+
+    /** Revuelve (o vuelve a ordenar) la cola sin cortar la canción que suena. */
+    private fun applyShuffle(c: MediaController, on: Boolean) {
+        val n = c.mediaItemCount
+        val items = (0 until n).map(c::getMediaItemAt)
+        val cur = c.currentMediaItemIndex.coerceIn(0, (n - 1).coerceAtLeast(0))
+        val orig = original
+        setShuffleState(on, items.mapNotNull { it.mediaId.toLongOrNull() })
+        if (n < 2) return
+        val (before, after) = if (on) {
+            emptyList<MediaItem>() to items.filterIndexed { i, _ -> i != cur }.shuffled()
+        } else {
+            if (orig.isEmpty()) return
+            // Orden original; lo que se añadió mientras estaba revuelto va al final.
+            val used = BooleanArray(n)
+            val order = ArrayList<Int>(n)
+            for (id in orig) {
+                val idx = items.indices.firstOrNull { !used[it] && items[it].mediaId == id.toString() } ?: continue
+                used[idx] = true; order += idx
+            }
+            items.indices.filterTo(order) { !used[it] }
+            val k = order.indexOf(cur)
+            order.subList(0, k).map(items::get) to order.subList(k + 1, order.size).map(items::get)
+        }
+        if (cur < n - 1) c.removeMediaItems(cur + 1, n)
+        if (cur > 0) c.removeMediaItems(0, cur)
+        if (after.isNotEmpty()) c.addMediaItems(1, after)
+        if (before.isNotEmpty()) c.addMediaItems(0, before)
+    }
 
     fun playNext(songs: List<Song>) = withController { c ->
         if (c.mediaItemCount == 0) return@withController playSongs(songs)
@@ -143,7 +208,7 @@ class PlayerConnection(
     fun seekBy(deltaMs: Long) = withController { c ->
         c.seekTo((c.currentPosition + deltaMs).coerceIn(0, c.duration.coerceAtLeast(0)))
     }
-    fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+    fun toggleShuffle() = withController { c -> applyShuffle(c, !_shuffle.value) }
     fun cycleRepeat() = withController { c ->
         c.repeatMode = when (c.repeatMode) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL

@@ -56,10 +56,6 @@ class Prefs(context: Context) {
     val skipSilence: StateFlow<Boolean> = _skipSilence.asStateFlow()
     fun setSkipSilence(v: Boolean) = setBool(_skipSilence, "skip_silence", v)
 
-    private val _visualizer = boolFlow("visualizer", true)
-    val visualizer: StateFlow<Boolean> = _visualizer.asStateFlow()
-    fun setVisualizer(v: Boolean) = setBool(_visualizer, "visualizer", v)
-
     // ---- Apariencia ----
     /** Color de acento: clave de [com.musicdelux.player.ui.theme.AccentOptions] o "auto" (según la portada). */
     private val _accent = MutableStateFlow(sp.getString("accent", "orange")!!)
@@ -124,6 +120,14 @@ class Prefs(context: Context) {
         if (ids.isNullOrEmpty()) return null
         return Triple(ids, sp.getInt("queue_index", 0), sp.getLong("queue_pos", 0))
     }
+
+    /** Aleatorio: la cola se revuelve de verdad y aquí se guarda el orden original para volver a él. */
+    var shuffleOn: Boolean
+        get() = sp.getBoolean("queue_shuffle", false)
+        set(v) = sp.edit().putBoolean("queue_shuffle", v).apply()
+    var shuffleOriginal: List<Long>
+        get() = sp.getString("queue_original", "")!!.split(',').mapNotNull { it.toLongOrNull() }
+        set(v) = sp.edit().putString("queue_original", v.joinToString(",")).apply()
 
     // ---- Ecualizador ----
     var eqEnabled: Boolean

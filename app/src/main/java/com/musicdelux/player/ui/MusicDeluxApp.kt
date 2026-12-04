@@ -220,6 +220,11 @@ fun MusicDeluxApp(container: AppContainer) {
         }
     }
 
+    // Al reproducir una canción desde la app se abre la pantalla del reproductor.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        container.player.openRequests.collect { karaoke = false; playerOpen = true }
+    }
+
     CompositionLocalProvider(LocalContainer provides container, LocalActions provides actions) {
         val current by container.player.currentSong.collectAsStateWithLifecycle()
         BackHandler(enabled = playerOpen) { playerOpen = false }

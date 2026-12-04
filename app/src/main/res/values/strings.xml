@@ -2,5 +2,7 @@
     <string name="app_name">Music Delux</string>
     <string name="widget_description">Controla la música con la portada de fondo</string>
     <string name="widget_bar_description">Barra compacta: portada, favorito y controles</string>
+    <string name="widget_minimal_description">Minimalista: portada difuminada, título, artista y controles</string>
+    <string name="widget_minimal_bar_description">Minimalista en barra: portada difuminada y controles</string>
     <string name="widget_square_description">Portada completa con reproducir y siguiente</string>
 </resources>

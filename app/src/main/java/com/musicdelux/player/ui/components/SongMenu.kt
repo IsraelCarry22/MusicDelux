@@ -133,7 +133,7 @@ fun SongMenuSheet(song: Song, playlistId: Long?, onDismiss: () -> Unit) {
                 actions.feedback(if (isFav) "Quitada de favoritos" else "Añadida a favoritos", if (isFav) Md.FavoriteBorder else Md.Favorite)
             }
             MenuItem(Md.Headphones, "Modo karaoke") {
-                close { if (c.player.currentSong.value?.id != song.id) c.player.playSongs(listOf(song)); actions.openKaraoke() }
+                close { if (c.player.currentSong.value?.id != song.id) c.player.playSongs(listOf(song), open = false); actions.openKaraoke() }
             }
             if (song.editVersion > 0) MenuItem(Md.LocalOffer, "Guardar etiquetas en el archivo") { close { actions.writeTags(listOf(song)) } }
             MenuItem(Md.Album, "Ir a álbum") { close { actions.navigate(Routes.album(song.albumId)) } }

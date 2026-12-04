@@ -47,7 +47,7 @@ class AppContainer(app: Application) {
     val db = AppDatabase.build(app)
     val repository = MusicRepository(app, db, prefs, scope)
     val effects = AudioEffectsManager(prefs)
-    val player = PlayerConnection(app, repository, scope)
+    val player = PlayerConnection(app, repository, prefs, scope)
     val sleepTimer = SleepTimer(scope, player)
     val lyrics = LyricsRepository(app)
     val loudness = com.musicdelux.player.data.LoudnessManager(app, db, repository, scope)

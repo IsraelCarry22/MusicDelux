@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Botón redondo de reproducir con degradado de acento (widgets minimalistas) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient android:startColor="#FFF26A2E" android:endColor="#FFE5341D" android:angle="315" />
+</shape>
