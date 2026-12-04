@@ -253,7 +253,7 @@ fun SettingsScreen() {
                 "Solo se usa Internet para buscar y descargar actualizaciones desde GitHub (puedes desactivarlo arriba).") {}
 
             Header("Acerca de")
-            Item(Md.Info, "Music Delux", "Versión 0.5.0") {}
+            Item(Md.Info, "Music Delux", "Versión ${com.musicdelux.player.BuildConfig.VERSION_NAME}") {}
         }
     }
 
