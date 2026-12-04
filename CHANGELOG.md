@@ -3,6 +3,13 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.8.2 -->
+## v0.8.2 — Widgets más finos
+
+- **Letras y botones más pequeños** en todos los widgets (título 17 sp y artista 13 sp en el minimalista 2×2).
+- **Margen arriba y abajo** en cada widget: ya no ocupan toda la celda (2×2, 2×3, 4×1…), se ven como tarjetas flotantes.
+- El fondo difuminado se dibuja a la medida de la tarjeta, con las esquinas redondeadas completas.
+
 <!-- v0.8.1 -->
 ## v0.8.1 — Widgets minimalistas mejorados
 

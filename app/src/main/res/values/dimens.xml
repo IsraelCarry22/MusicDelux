@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Margen de los widgets dentro de su celda -->
+    <dimen name="widget_inset_v">12dp</dimen>
+    <dimen name="widget_inset_h">4dp</dimen>
+</resources>

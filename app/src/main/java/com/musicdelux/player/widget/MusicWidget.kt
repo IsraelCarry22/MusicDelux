@@ -166,8 +166,8 @@ object MusicWidget {
         val o = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
         val hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 170
         return when {
-            hDp >= 160 -> MinimalLayout(R.layout.widget_minimal, true)
-            hDp >= 118 -> MinimalLayout(R.layout.widget_minimal_compact, true)
+            hDp >= 148 -> MinimalLayout(R.layout.widget_minimal, true)
+            hDp >= 122 -> MinimalLayout(R.layout.widget_minimal_compact, true)
             else -> MinimalLayout(R.layout.widget_minimal_compact, false)
         }
     }
@@ -222,8 +222,11 @@ object MusicWidget {
         val d = context.resources.displayMetrics.density
         val wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 320
         val hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 160
-        var w = (wDp * d).roundToInt()
-        var h = (hDp * d).roundToInt()
+        // Se descuenta el margen del widget (arriba/abajo y a los lados): el fondo se dibuja a la medida de la tarjeta.
+        val res = context.resources
+        var w = (wDp * d).roundToInt() - 2 * res.getDimensionPixelSize(R.dimen.widget_inset_h)
+        var h = (hDp * d).roundToInt() - 2 * res.getDimensionPixelSize(R.dimen.widget_inset_v)
+        w = max(1, w); h = max(1, h)
         // Limitar memoria (las RemoteViews tienen tope de tamaño).
         val scale = minOf(1f, 760f / w)
         w = max(1, (w * scale).roundToInt()); h = max(1, (h * scale).roundToInt())
