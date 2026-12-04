@@ -14,7 +14,8 @@ fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
             .setTitle(title)
             .setArtist(displayArtist)
             .setAlbumTitle(displayAlbum)
-            .setArtworkUri(artworkUri)
+            // La versión va en la dirección: si cambias la portada, la notificación la vuelve a cargar.
+            .setArtworkUri(artworkUri.buildUpon().fragment("v$editVersion").build())
             // Duración conocida desde el inicio: la barra de la notificación no se encoge al cambiar de canción.
             .apply { if (duration > 0) setDurationMs(duration) }
             .setIsPlayable(true)

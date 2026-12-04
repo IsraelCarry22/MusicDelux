@@ -101,6 +101,7 @@ object Md {
     val ArrowBack by lazy { icon("Back", s("M19 12H5M11 6l-6 6 6 6")) }
     val Forward by lazy { icon("Forward", s("M5 12h14M13 6l6 6-6 6")) }
     val KeyboardArrowDown by lazy { icon("Down", s("M6 9.5l6 6 6-6")) }
+    val Download by lazy { icon("Download", s("M12 4v11M7 10.5l5 5 5-5M5 19.5h14")) }
     val KeyboardArrowRight by lazy { icon("Right", s("M9.5 6l6 6-6 6")) }
     val AccountTree by lazy { icon("Tree", s("M4 4.5h6v4H4zM14 10h6v4h-6zM14 16.5h6v4h-6zM7 8.5V18.5h7M7 12h7")) }
     val ViewList by lazy { icon("List", s("M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01")) }

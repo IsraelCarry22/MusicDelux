@@ -1,8 +1,15 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+}
+
+// Datos de la clave de firma (keystore.properties, fuera de Git).
+val keyProps = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -19,14 +26,27 @@ android {
         buildConfigField("String", "GITHUB_REPO", "\"IsraelCarry22/MusicDelux\"")
     }
 
+    // Clave de firma propia (desde v0.9.0). Los datos están en keystore.properties, fuera de Git.
+    // ¡Respalda ese archivo y el .jks! Sin ellos no se pueden publicar actualizaciones que se instalen encima.
+    signingConfigs {
+        if (keyProps.getProperty("storeFile") != null) create("release") {
+            storeFile = file(keyProps.getProperty("storeFile"))
+            storePassword = keyProps.getProperty("storePassword")
+            keyAlias = keyProps.getProperty("keyAlias")
+            keyPassword = keyProps.getProperty("keyPassword")
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Firma con la clave debug de esta PC: todas las versiones publicadas usan la misma,
-            // así que se actualizan encima sin desinstalar. ¡Respalda ~/.android/debug.keystore!
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
+                ?: error("Falta keystore.properties con la clave de firma de Music Delux")
         }
     }
     compileOptions {

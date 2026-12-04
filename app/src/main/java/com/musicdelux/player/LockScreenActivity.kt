@@ -70,11 +70,28 @@ class LockScreenActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         }
+        // Ya se mostró: se quita la notificación que la abrió.
+        getSystemService(android.app.NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
         val c = (application as MusicApp).container
         c.player.connect()
         setContent {
             MusicDeluxTheme { LockScreen(c, onUnlock = ::unlock) }
         }
+    }
+
+    companion object {
+        const val CHANNEL = "lock_screen"
+        const val NOTIFICATION_ID = 4301
+
+        /** ¿Android deja abrir la pantalla de bloqueo? (Android 14+ puede pedirlo en Ajustes). */
+        fun canShow(context: android.content.Context): Boolean =
+            Build.VERSION.SDK_INT < 34 || context.getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
+
+        fun permissionSettings(context: android.content.Context): android.content.Intent =
+            android.content.Intent(
+                android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                android.net.Uri.parse("package:" + context.packageName),
+            )
     }
 
     /** Sale de la pantalla propia y muestra el desbloqueo normal del teléfono. */

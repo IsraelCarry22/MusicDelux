@@ -434,6 +434,12 @@ class MusicRepository(
         }
     }
 
+    /** Tiempo real escuchado (lo envía el servicio de reproducción mientras suena). */
+    fun addListened(songId: Long, ms: Long) {
+        if (ms <= 0) return
+        scope.launch { dao.addListened(songId, ms) }
+    }
+
     fun clearHistory() {
         scope.launch { dao.clearStats(); dao.clearEvents() }
     }

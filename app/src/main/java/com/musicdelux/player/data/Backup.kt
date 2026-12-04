@@ -89,7 +89,7 @@ class BackupManager(
             dao.allEvents().forEach { e ->
                 val s = byId[e.songId] ?: return@forEach
                 val idx = refIndex.getOrPut(e.songId) { refs.put(ref(s)); refs.length() - 1 }
-                put(JSONArray().put(idx).put(e.playedAt))
+                put(JSONArray().put(idx).put(e.playedAt).put(e.listenedMs))
             }
             json.put("eventSongs", refs)
         })
@@ -236,7 +236,7 @@ class BackupManager(
                     val pair = ev.getJSONArray(i)
                     val id = ids.getOrNull(pair.getInt(0)) ?: continue
                     val at = pair.getLong(1)
-                    if ((id to at) !in have) add += PlayEventEntity(songId = id, playedAt = at)
+                    if ((id to at) !in have) add += PlayEventEntity(songId = id, playedAt = at, listenedMs = pair.optLong(2, 0L))
                 }
             }
             if (add.isNotEmpty()) add.chunked(500).forEach { dao.insertEvents(it) }

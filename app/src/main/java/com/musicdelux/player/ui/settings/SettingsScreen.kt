@@ -109,13 +109,9 @@ fun SettingsScreen() {
     /** Activa la pantalla de bloqueo; Android exige "Mostrar sobre otras apps" para poder abrirla. */
     fun toggleLock(on: Boolean) {
         c.prefs.setLockScreen(on)
-        if (on && !android.provider.Settings.canDrawOverlays(context)) {
-            actions.feedback("Permite «Mostrar sobre otras apps» para Music Delux", Md.Lock)
-            runCatching {
-                context.startActivity(
-                    android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)),
-                )
-            }
+        if (on && !com.musicdelux.player.LockScreenActivity.canShow(context)) {
+            actions.feedback("Permite «Notificaciones a pantalla completa» para Music Delux", Md.Lock)
+            runCatching { context.startActivity(com.musicdelux.player.LockScreenActivity.permissionSettings(context)) }
         }
     }
     val update by c.updater.state.collectAsStateWithLifecycle()
@@ -127,15 +123,14 @@ fun SettingsScreen() {
     val coversWifi by c.prefs.coversWifiOnly.collectAsStateWithLifecycle()
     val online by c.network.online.collectAsStateWithLifecycle()
     var installWhenReady by remember { mutableStateOf(false) }
-    fun install(file: java.io.File) {
-        if (!c.updater.canInstall()) {
-            actions.feedback("Permite \"Instalar apps desconocidas\" para Music Delux y vuelve a tocar Instalar", Md.Settings)
-            context.startActivity(c.updater.openInstallPermissionSettings())
-        } else context.startActivity(c.updater.installIntent(file))
+    /** La instalación la hace Android desde Descargas: Music Delux no pide permiso para instalar apps. */
+    fun install() {
+        actions.feedback("Toca la notificación «Music Delux» o el archivo MusicDelux-….apk en Descargas para instalar", Md.Download)
+        runCatching { context.startActivity(c.updater.openDownloads()) }
     }
     LaunchedEffect(update) {
         val u = update
-        if (u is Updater.State.ReadyToInstall && installWhenReady) { installWhenReady = false; install(u.file) }
+        if (u is Updater.State.ReadyToInstall && installWhenReady) { installWhenReady = false; install() }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -199,7 +194,7 @@ fun SettingsScreen() {
             ) {
                 when (u) {
                     is Updater.State.Available -> updateDialog = u.release
-                    is Updater.State.ReadyToInstall -> install(u.file)
+                    is Updater.State.ReadyToInstall -> install()
                     is Updater.State.Downloading, Updater.State.Checking -> Unit
                     else -> scope.launch { c.updater.check() }
                 }
@@ -277,7 +272,7 @@ fun SettingsScreen() {
                 Switch(vinyl, c.prefs::setVinyl, colors = SwitchDefaults.colors(checkedTrackColor = Palette.Accent))
             }) { c.prefs.setVinyl(!vinyl) }
             Item(Md.Lock, "Pantalla de bloqueo propia",
-                if (lockScreen && !android.provider.Settings.canDrawOverlays(context)) "Falta el permiso «Mostrar sobre otras apps» · toca para darlo"
+                if (lockScreen && !com.musicdelux.player.LockScreenActivity.canShow(context)) "Falta permitir «Notificaciones a pantalla completa» · toca para darlo"
                 else "Portada grande y la letra al apagar la pantalla mientras suena música",
                 trailing = { Switch(lockScreen, { on -> toggleLock(on) }, colors = switchColors) }) { toggleLock(!lockScreen) }
             Item(Md.AllInclusive, "Reproducción sin fin", "Al terminar la cola sigue con canciones parecidas (artista, género, tus favoritas)",

@@ -25,6 +25,7 @@ import com.musicdelux.player.R
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.musicdelux.player.MainActivity
+import com.musicdelux.player.LockScreenActivity
 import com.musicdelux.player.MusicApp
 import com.musicdelux.player.widget.MusicWidget
 import com.musicdelux.player.widget.WidgetState
@@ -68,6 +69,7 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val container get() = MusicApp.instance.container
     private var lastRecordedId: String? = null
+    private var transitionId: String? = null
 
     private lateinit var active: ExoPlayer
     private lateinit var standby: ExoPlayer
@@ -150,11 +152,12 @@ class PlaybackService : MediaLibraryService() {
                 delay(200)
                 checkCrossfade()
                 if (++tick % 5 == 0 && active.isPlaying) updateWidgetProgress()
+                if (tick % 150 == 0 && active.isPlaying) flushListen(active) // cada 30 s, por si se cierra de golpe
             }
         }
         // El widget también refleja favoritos y etiquetas editadas.
         scope.launch { container.repository.favoriteIds.collect { pushWidget(); updateFavoriteButton() } }
-        scope.launch { container.repository.songsById.collect { pushWidget() } }
+        scope.launch { container.repository.songsById.collect { refreshQueueMetadata(); pushWidget() } }
         scope.launch { container.prefs.widgetCover.collect { pushWidget() } }
         scope.launch {
             container.prefs.skipSilence.collect { v -> listOf(active, standby).forEach { it.skipSilenceEnabled = v } }
@@ -315,8 +318,13 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (player !== active) return
+            // Solo se actualizó la información de la misma canción (p. ej. nueva portada): nada más que hacer.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && mediaItem?.mediaId != null &&
+                mediaItem.mediaId == transitionId) return
+            transitionId = mediaItem?.mediaId
             lastRecordedId = null
             if (player.playWhenReady) recordCurrent(player)
+            flushListen(player)
             saveQueue(player)
             extendIfEnding(player)
             val song = mediaItem?.mediaId?.toLongOrNull()?.let { container.repository.song(it) }
@@ -342,7 +350,9 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (player !== active) return
-            if (isPlaying) recordCurrent(player) else {
+            if (isPlaying) recordCurrent(player)
+            flushListen(player)
+            if (!isPlaying) {
                 saveCurrentPosition(player)
                 saveQueue(player)
                 if (!player.playWhenReady) finishCrossfade() // el usuario pausó durante el fundido
@@ -487,6 +497,38 @@ class PlaybackService : MediaLibraryService() {
 
     // ---------------- Historial y cola ----------------
 
+    /**
+     * Si cambia la portada o las etiquetas de una canción de la cola, se actualiza su información
+     * en el reproductor (sin cortar la música): la notificación y la pantalla de bloqueo se
+     * refrescan al instante.
+     */
+    private fun refreshQueueMetadata() {
+        val p = active
+        val byId = container.repository.songsById.value
+        for (i in 0 until p.mediaItemCount) {
+            val item = p.getMediaItemAt(i)
+            val song = item.mediaId.toLongOrNull()?.let { byId[it] } ?: continue
+            val fresh = song.toMediaItem()
+            val a = item.mediaMetadata
+            val b = fresh.mediaMetadata
+            if (a.artworkUri != b.artworkUri || a.title != b.title || a.artist != b.artist || a.albumTitle != b.albumTitle) {
+                runCatching { p.replaceMediaItem(i, fresh) }
+            }
+        }
+    }
+
+    // ---- Tiempo real escuchado ----
+    private var listenSongId: Long? = null
+    private var listenSince = 0L
+
+    /** Guarda lo que lleva sonando la canción actual y reinicia el contador. */
+    private fun flushListen(startNext: Player? = null) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        listenSongId?.let { id -> container.repository.addListened(id, (now - listenSince).coerceIn(0, 30 * 60_000L)) }
+        listenSongId = startNext?.takeIf { it.isPlaying }?.currentMediaItem?.mediaId?.toLongOrNull()
+        listenSince = now
+    }
+
     private fun recordCurrent(player: Player) {
         val id = player.currentMediaItem?.mediaId ?: return
         if (id == lastRecordedId) return
@@ -526,21 +568,49 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Al apagar la pantalla con música sonando, abre la pantalla de bloqueo propia (si está activada). */
+    /**
+     * Al apagar la pantalla con música sonando, muestra la pantalla de bloqueo propia (si está
+     * activada) con una notificación a pantalla completa, como hacen las alarmas: sin permisos
+     * especiales de "mostrar sobre otras apps".
+     */
     private val screenOff = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: Intent) {
             if (!container.prefs.lockScreen.value || !active.isPlaying) return
-            if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(context)) return
-            runCatching {
-                startActivity(
-                    Intent(context, com.musicdelux.player.LockScreenActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS),
-                )
-            }
+            runCatching { showLockScreen() }
         }
     }
 
+    private fun showLockScreen() {
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        if (nm.getNotificationChannel(LockScreenActivity.CHANNEL) == null) {
+            nm.createNotificationChannel(
+                android.app.NotificationChannel(LockScreenActivity.CHANNEL, "Pantalla de bloqueo", android.app.NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(null, null); enableVibration(false); setShowBadge(false)
+                    description = "Abre la pantalla de bloqueo de Music Delux al apagar la pantalla"
+                },
+            )
+        }
+        val open = PendingIntent.getActivity(
+            this, 7, Intent(this, LockScreenActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = androidx.core.app.NotificationCompat.Builder(this, LockScreenActivity.CHANNEL)
+            .setSmallIcon(R.drawable.ic_w_note)
+            .setContentTitle(active.mediaMetadata.title ?: "Music Delux")
+            .setContentText(active.mediaMetadata.artist)
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_ALARM)
+            .setFullScreenIntent(open, true)
+            .setContentIntent(open)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(60_000)
+            .build()
+        nm.notify(LockScreenActivity.NOTIFICATION_ID, n)
+    }
+
     override fun onDestroy() {
+        runCatching { flushListen() }
         runCatching { unregisterReceiver(screenOff) }
         if (::active.isInitialized && MusicWidget.hasWidgets(this)) {
             MusicWidget.refresh(this) { it.copy(playing = false) }

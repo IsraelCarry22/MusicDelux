@@ -32,6 +32,18 @@ Descarga el APK de cada versión en [Releases](../../releases). Para actualizar,
 - **Velocidad por canción** ("Recordar para esta canción") y **los archivos largos** (más de 20 min) siguen donde te quedaste.
 - **Pantalla de bloqueo propia** (opcional): portada grande, la letra que suena y controles.
 
+**⚠️ Importante: desinstala la versión anterior una sola vez**
+- Desde esta versión Music Delux se firma con su propia clave (antes usaba una clave de pruebas de Android, que Google Play Protect marca como sospechosa). Por eso **la v0.9.0 no se instala encima de la v0.8.x**: haz un respaldo en Ajustes → Respaldo, desinstala la app, instala esta versión y restaura el respaldo. Las siguientes actualizaciones ya se instalan encima, como siempre.
+- **Menos permisos**: la app ya no pide "Instalar apps desconocidas" (las actualizaciones se descargan con el gestor de descargas de Android y se instalan desde su notificación) ni "Mostrar sobre otras apps".
+
+**Tu año en música (nuevo diseño)**
+- Historias a pantalla completa con colores intensos, formas animadas y frases: minutos del año, cifras, tu género, artista y canción del año, tops, **tu personalidad musical**, mes a mes, reloj de tus horas favoritas, hábitos y un resumen final para compartir.
+- **Tiempo real**: ahora se cuenta el tiempo que de verdad sonó cada canción (sin pausas ni saltos), no la suma de duraciones. El historial anterior se estima.
+- Toca a la derecha para avanzar, a la izquierda para volver y mantén pulsado para pausar.
+
+**Notificación**
+- Al cambiar la portada (o las etiquetas) de una canción, la notificación del reproductor se actualiza al instante, sin cortar la música.
+
 **Más**
 - **Tema automático**: según el sistema o por horario (claro de día, oscuro de noche).
 - **Compartir a Music Delux**: una imagen (portada o foto del artista) o un texto (letra) desde otra app.
