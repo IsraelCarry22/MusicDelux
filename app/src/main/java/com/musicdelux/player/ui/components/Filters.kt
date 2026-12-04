@@ -116,13 +116,13 @@ fun FilterBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    value ?: dim.label, style = MaterialTheme.typography.labelLarge, color = Color.White,
+                    value ?: dim.label, style = MaterialTheme.typography.labelLarge, color = if (value != null) Color.White else Palette.TextPrimary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp),
                 )
                 if (value != null) {
                     Icon(Md.Close, "Quitar filtro", tint = Color.White,
                         modifier = Modifier.padding(start = 4.dp).size(18.dp).clip(RoundedCornerShape(50)).clickable { onChange(filter.cleared(dim)) })
-                } else Icon(Md.ArrowDropDown, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                } else Icon(Md.ArrowDropDown, null, tint = Palette.TextPrimary, modifier = Modifier.size(20.dp))
             }
         }
         if (filter.isActive) item {

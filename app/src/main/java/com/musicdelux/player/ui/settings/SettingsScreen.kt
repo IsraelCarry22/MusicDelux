@@ -50,6 +50,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -91,7 +92,7 @@ fun SettingsScreen() {
     val gapless by c.prefs.gaplessAlbums.collectAsStateWithLifecycle()
     val skipSilence by c.prefs.skipSilence.collectAsStateWithLifecycle()
     val accent by c.prefs.accent.collectAsStateWithLifecycle()
-    val amoled by c.prefs.amoled.collectAsStateWithLifecycle()
+    val themeKey by c.prefs.theme.collectAsStateWithLifecycle()
     val widgetCover by c.prefs.widgetCover.collectAsStateWithLifecycle()
     val byId by c.repository.songsById.collectAsStateWithLifecycle()
     val edited = byId.values.filter { it.editVersion > 0 }
@@ -263,6 +264,16 @@ fun SettingsScreen() {
             Item(Md.Bedtime, "Temporizador de apagado", "Detén la música automáticamente") { timerSheet = true }
 
             Header("Apariencia")
+            Text("Tema", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, top = 6.dp))
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(com.musicdelux.player.ui.theme.AppThemes.list) { t ->
+                    ThemeSwatch(t, themeKey == t.key) { c.prefs.setTheme(t.key) }
+                }
+            }
+            Text(
+                "Cambia el fondo de toda la app; en los temas claros los textos se vuelven oscuros solos.",
+                style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
+            )
             Text("Color de acento", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, top = 6.dp))
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
@@ -276,8 +287,6 @@ fun SettingsScreen() {
                 if (accent == "auto") "Automático: el color cambia según la portada de lo que suena." else "Toca \"Auto\" para usar el color de cada portada.",
                 style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
             )
-            Item(Md.Bedtime, "Negro puro (AMOLED)", "Fondo totalmente negro: ahorra batería en pantallas OLED",
-                trailing = { Switch(amoled, c.prefs::setAmoled, colors = switchColors) }) { c.prefs.setAmoled(!amoled) }
             Item(Md.Image, "Portada de fondo en los widgets", if (widgetCover) "Portada difuminada" else "Fondo transparente",
                 trailing = { Switch(widgetCover, c.prefs::setWidgetCover, colors = switchColors) }) { c.prefs.setWidgetCover(!widgetCover) }
 
@@ -395,11 +404,30 @@ private fun Item(icon: ImageVector, title: String, subtitle: String, trailing: (
     }
 }
 
+/** Muestra de un tema: su fondo, una franja de superficie, el acento y "Aa" con su color de texto. */
+@Composable
+private fun ThemeSwatch(t: com.musicdelux.player.ui.theme.AppTheme, selected: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
+        Box(
+            Modifier.size(width = 58.dp, height = 76.dp).clip(RoundedCornerShape(14.dp)).background(t.background)
+                .border(if (selected) 3.dp else 1.dp, if (selected) Palette.Accent else Palette.TextPrimary.copy(alpha = 0.15f), RoundedCornerShape(14.dp)),
+        ) {
+            Text("Aa", Modifier.align(Alignment.TopStart).padding(8.dp), color = t.text, fontSize = 15.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp).background(t.surfaceHigh)) {
+                Box(Modifier.align(Alignment.CenterStart).padding(start = 8.dp).size(10.dp).clip(CircleShape).background(Palette.Accent))
+                Box(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(width = 22.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(t.textSecondary))
+            }
+        }
+        Text(t.name, fontSize = 11.sp, color = if (selected) Palette.Accent else Palette.TextSecondary, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
 @Composable
 private fun ColorDot(brush: Brush, selected: Boolean, label: String?, onClick: () -> Unit) {
     Box(
         Modifier.size(40.dp).clip(CircleShape).background(brush)
-            .border(if (selected) 3.dp else 0.dp, Color.White, CircleShape)
+            .border(if (selected) 3.dp else 0.dp, Palette.TextPrimary, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

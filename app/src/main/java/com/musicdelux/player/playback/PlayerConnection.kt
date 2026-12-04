@@ -202,8 +202,14 @@ class PlayerConnection(
     }
 
     fun pause() = withController { it.pause() }
-    fun next() = withController { it.seekToNextMediaItem() }
-    fun previous() = withController { it.seekToPrevious() }
+    /** Siguiente / anterior: siempre empieza a sonar, aunque estuviera en pausa. */
+    fun next() = withController { c -> c.seekToNextMediaItem(); startPlaying(c) }
+    fun previous() = withController { c -> c.seekToPrevious(); startPlaying(c) }
+
+    private fun startPlaying(c: MediaController) {
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        c.play()
+    }
     fun seekTo(ms: Long) = withController { it.seekTo(ms) }
     fun seekBy(deltaMs: Long) = withController { c ->
         c.seekTo((c.currentPosition + deltaMs).coerceIn(0, c.duration.coerceAtLeast(0)))

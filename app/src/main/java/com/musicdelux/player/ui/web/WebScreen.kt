@@ -60,18 +60,23 @@ import com.musicdelux.player.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 /** Qué se busca en el navegador y para qué canciones. */
-data class WebRequest(val mode: Mode, val query: String, val songs: List<Song>) {
-    enum class Mode { COVER, LYRICS }
+data class WebRequest(val mode: Mode, val query: String, val songs: List<Song>, val artist: String? = null) {
+    enum class Mode { COVER, LYRICS, ARTIST }
+
+    /** Buscar una imagen (portada o foto del artista): mantener pulsada la imagen la usa. */
+    val pickImage: Boolean get() = mode != Mode.LYRICS
 
     val url: String
         get() = when (mode) {
             Mode.COVER -> "https://www.google.com/search?tbm=isch&q=" + Uri.encode("$query portada álbum")
             Mode.LYRICS -> "https://www.google.com/search?q=" + Uri.encode("$query letra")
+            Mode.ARTIST -> "https://www.google.com/search?tbm=isch&q=" + Uri.encode("$query cantante")
         }
 
     companion object {
         fun cover(query: String, songs: List<Song>) = WebRequest(Mode.COVER, query, songs)
         fun lyrics(song: Song) = WebRequest(Mode.LYRICS, "${song.title} ${song.displayArtist}", listOf(song))
+        fun artist(name: String) = WebRequest(Mode.ARTIST, name, emptyList(), artist = name)
     }
 }
 
@@ -92,7 +97,7 @@ fun WebScreen(req: WebRequest, onClose: () -> Unit) {
     var canGoBack by remember { mutableStateOf(false) }
     var imageUrl by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
-    val song = req.songs.first()
+    val song = req.songs.firstOrNull()
 
     BackHandler { if (canGoBack) web?.goBack() else onClose() }
 
@@ -100,9 +105,16 @@ fun WebScreen(req: WebRequest, onClose: () -> Unit) {
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Md.Close, "Cerrar") }
             Column(Modifier.weight(1f)) {
-                Text(if (req.mode == WebRequest.Mode.COVER) "Buscar portada" else "Buscar letra", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (req.songs.size > 1) "${song.displayAlbum} · ${req.songs.size} canciones" else "${song.title} · ${song.displayArtist}",
+                    when (req.mode) { WebRequest.Mode.COVER -> "Buscar portada"; WebRequest.Mode.LYRICS -> "Buscar letra"; WebRequest.Mode.ARTIST -> "Buscar imagen del artista" },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    when {
+                        song == null -> req.artist.orEmpty()
+                        req.songs.size > 1 -> "${song.displayAlbum} · ${req.songs.size} canciones"
+                        else -> "${song.title} · ${song.displayArtist}"
+                    },
                     style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -110,8 +122,11 @@ fun WebScreen(req: WebRequest, onClose: () -> Unit) {
         }
         if (progress in 1..99) LinearProgressIndicator(progress = { progress / 100f }, Modifier.fillMaxWidth(), color = Palette.Accent)
         Text(
-            if (req.mode == WebRequest.Mode.COVER) "Abre la imagen en grande y mantenla pulsada para usarla como portada"
-            else "Selecciona la letra, cópiala y toca «Usar texto copiado»",
+            when (req.mode) {
+                WebRequest.Mode.COVER -> "Abre la imagen en grande y mantenla pulsada para usarla como portada"
+                WebRequest.Mode.ARTIST -> "Abre la foto en grande y mantenla pulsada para usarla como imagen del artista"
+                WebRequest.Mode.LYRICS -> "Selecciona la letra, cópiala y toca «Usar texto copiado»"
+            },
             Modifier.fillMaxWidth().background(Palette.Surface).padding(horizontal = 16.dp, vertical = 8.dp),
             style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary,
         )
@@ -145,7 +160,7 @@ fun WebScreen(req: WebRequest, onClose: () -> Unit) {
                             webChromeClient = object : android.webkit.WebChromeClient() {
                                 override fun onProgressChanged(view: WebView, newProgress: Int) { progress = newProgress }
                             }
-                            if (req.mode == WebRequest.Mode.COVER) {
+                            if (req.pickImage) {
                                 setOnLongClickListener { v ->
                                     val wv = v as WebView
                                     val hit = wv.hitTestResult
@@ -181,7 +196,7 @@ fun WebScreen(req: WebRequest, onClose: () -> Unit) {
                 val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
                 if (text.isNullOrBlank() || text.length < 20) {
                     actions.feedback("Primero selecciona y copia la letra en la página", Md.ContentPaste)
-                } else scope.launch {
+                } else if (song != null) scope.launch {
                     c.lyrics.save(song, text)
                     actions.feedback("Letra guardada", Md.Lyrics)
                     onClose()
@@ -194,15 +209,18 @@ fun WebScreen(req: WebRequest, onClose: () -> Unit) {
         AlertDialog(
             onDismissRequest = { if (!saving) imageUrl = null },
             containerColor = Palette.Surface,
-            title = { Text("¿Usar como portada?") },
+            title = { Text(if (req.mode == WebRequest.Mode.ARTIST) "¿Usar como imagen del artista?" else "¿Usar como portada?") },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (url.startsWith("http")) {
                         AsyncImage(url, null, Modifier.size(180.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                     }
                     Text(
-                        if (req.songs.size > 1) "Se aplicará a las ${req.songs.size} canciones de \"${song.displayAlbum}\"."
-                        else "Se aplicará a \"${song.title}\".",
+                        when {
+                            song == null -> "Se usará como foto de ${req.artist}."
+                            req.songs.size > 1 -> "Se aplicará a las ${req.songs.size} canciones de \"${song.displayAlbum}\"."
+                            else -> "Se aplicará a \"${song.title}\"."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     if (saving) LinearProgressIndicator(Modifier.fillMaxWidth().heightIn(max = 4.dp), color = Palette.Accent)
@@ -213,16 +231,19 @@ fun WebScreen(req: WebRequest, onClose: () -> Unit) {
                     saving = true
                     scope.launch {
                         val bytes = Http.bytes(url)
-                        val res = bytes?.let { c.covers.applyBytes(it, req.songs, "web_${song.id}", minPx = 120) }
+                        val res = bytes?.let {
+                            if (req.mode == WebRequest.Mode.ARTIST) c.artistImages.setFromBytes(req.artist.orEmpty(), it)
+                            else c.covers.applyBytes(it, req.songs, "web_${song?.id}", minPx = 120)
+                        }
                         saving = false
                         imageUrl = null
                         when {
                             res == null -> actions.feedback("No se pudo usar esa imagen", Md.Error)
-                            res < 500 -> { actions.feedback("Portada aplicada (${res} px: abre la imagen en grande para más calidad)", Md.Image); onClose() }
-                            else -> { actions.feedback("Portada aplicada · ${res} px", Md.Image); onClose() }
+                            res < 500 -> { actions.feedback("Imagen aplicada (${res} px: abre la imagen en grande para más calidad)", Md.Image); onClose() }
+                            else -> { actions.feedback("Imagen aplicada · ${res} px", Md.Image); onClose() }
                         }
                     }
-                }) { Text("Usar como portada", color = Palette.Accent) }
+                }) { Text(if (req.mode == WebRequest.Mode.ARTIST) "Usar imagen" else "Usar como portada", color = Palette.Accent) }
             },
             dismissButton = { TextButton(enabled = !saving, onClick = { imageUrl = null }) { Text("Cancelar") } },
         )

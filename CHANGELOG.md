@@ -3,6 +3,15 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.9.0 -->
+## v0.9.0 — Temas, fotos de artistas y más
+
+- **Temas sólidos**: 13 temas (Oscuro, Negro puro, Pizarra, Azul noche, Bosque, Vino, Café, Claro, Arena, Menta, Cielo, Lavanda y Rosa) que cambian el fondo de toda la app. En los temas claros los textos y la barra de estado se vuelven oscuros solos.
+- **Fotos de artistas**: toca la foto en la página del artista (o en su menú ⋯) para buscarla en línea (Deezer, 1000 px), elegirla de la galería o del navegador. Se ve en Artistas, en "Tus artistas más escuchados" y en la página del artista.
+- **Cambiar portada desde el reproductor**: mantén pulsada la portada de la canción que suena.
+- **Siguiente / anterior siempre reproduce**, aunque la música estuviera en pausa.
+- **Notificación**: la barra de tiempo ya no se encoge unos segundos al cambiar de canción.
+
 <!-- v0.8.3 -->
 ## v0.8.3 — Ajuste de widgets
 

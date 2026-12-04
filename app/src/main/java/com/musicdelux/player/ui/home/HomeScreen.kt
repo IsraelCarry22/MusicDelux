@@ -103,14 +103,14 @@ fun HomeScreen() {
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(if (selected) Color.White else Palette.SurfaceHigh)
+                        .background(if (selected) Palette.TextPrimary else Palette.SurfaceHigh)
                         .clickable { scope.launch { pager.animateScrollToPage(i) } }
                         .padding(horizontal = 20.dp, vertical = 10.dp)
                 ) {
                     Text(
                         label, fontSize = 16.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) Color.Black else Palette.TextPrimary,
+                        color = if (selected) Palette.Background else Palette.TextPrimary,
                     )
                 }
             }

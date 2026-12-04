@@ -144,7 +144,7 @@ fun SongMenuSheet(song: Song, playlistId: Long?, onDismiss: () -> Unit) {
                 }
             }
 
-            HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = Color.White.copy(alpha = 0.08f))
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = Palette.TextPrimary.copy(alpha = 0.08f))
             MenuItem(Md.Speed, "Velocidad de reproducción") { close { actions.openSpeed() } }
             MenuItem(Md.Timer, "Temporizador de apagado") { close { actions.openTimer() } }
             MenuItem(Md.Tune, "Configuración de reproducción") { close { actions.navigate(Routes.SETTINGS) } }
@@ -162,7 +162,7 @@ fun SongMenuSheet(song: Song, playlistId: Long?, onDismiss: () -> Unit) {
 private fun QuickAction(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f)).clickable(onClick = onClick),
+            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(50)).background(Palette.TextPrimary.copy(alpha = 0.08f)).clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, label, modifier = Modifier.size(24.dp)) }
         Spacer(Modifier.height(6.dp))
@@ -186,7 +186,7 @@ private fun VolumeRow() {
                 audio.setStreamVolume(AudioManager.STREAM_MUSIC, it.toInt(), 0)
             },
             valueRange = 0f..max.toFloat(),
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Danger, inactiveTrackColor = Color.White.copy(alpha = 0.2f)),
+            colors = SliderDefaults.colors(thumbColor = Palette.TextPrimary, activeTrackColor = Danger, inactiveTrackColor = Palette.TextPrimary.copy(alpha = 0.2f)),
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
         )
         Icon(Md.VolumeUp, null, tint = Palette.TextSecondary)
@@ -270,7 +270,7 @@ fun SongDetailsSheet(song: Song, onEdit: () -> Unit, onDismiss: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Button(
                     onClick = onEdit, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f), contentColor = Palette.TextPrimary),
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.TextPrimary.copy(alpha = 0.1f), contentColor = Palette.TextPrimary),
                 ) { Text("EDITAR", fontWeight = FontWeight.Bold) }
                 Button(
                     onClick = onDismiss, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(50),
@@ -304,7 +304,7 @@ fun EditTagsSheet(song: Song, onDismiss: () -> Unit) {
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Palette.Accent, cursorColor = Palette.Accent, focusedLabelColor = Palette.Accent,
-        unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
+        unfocusedBorderColor = Palette.TextPrimary.copy(alpha = 0.2f),
     )
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = SheetColor) {

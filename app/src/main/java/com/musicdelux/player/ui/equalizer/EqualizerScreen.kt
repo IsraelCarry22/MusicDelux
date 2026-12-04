@@ -98,10 +98,10 @@ fun EqualizerScreen() {
                         Text(
                             name,
                             Modifier.clip(RoundedCornerShape(50))
-                                .background(if (selected) Color.White else Color.White.copy(alpha = 0.08f))
+                                .background(if (selected) Palette.TextPrimary else Palette.TextPrimary.copy(alpha = 0.08f))
                                 .clickable(enabled = enabled) { fx.usePreset(key) }
                                 .padding(horizontal = 18.dp, vertical = 9.dp),
-                            color = if (selected) Color.Black else Palette.TextPrimary.copy(alpha = if (enabled) 0.85f else 0.4f),
+                            color = if (selected) Palette.Background else Palette.TextPrimary.copy(alpha = if (enabled) 0.85f else 0.4f),
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
@@ -142,13 +142,13 @@ fun EqualizerScreen() {
             // Selector 5 / 10 bandas
             Row(
                 Modifier.padding(horizontal = 20.dp, vertical = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.06f)).padding(3.dp)
+                    .background(Palette.TextPrimary.copy(alpha = 0.06f)).padding(3.dp)
             ) {
                 listOf(5, 10).forEach { m ->
                     val sel = mode == m
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                            .background(if (sel) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                            .background(if (sel) Palette.TextPrimary.copy(alpha = 0.16f) else Color.Transparent)
                             .clickable { fx.setBandMode(m) }.padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -233,8 +233,8 @@ private fun BandSlider(value: Float, enabled: Boolean, modifier: Modifier, onCha
         val y = pad + (1 - value) * h
         val accent = if (enabled) Palette.Accent else Color.Gray
         // Pista fina; el relleno sube desde abajo hasta el control, como en el original.
-        drawLine(Color.White.copy(alpha = 0.14f), Offset(x, pad), Offset(x, size.height - pad), 3.dp.toPx(), StrokeCap.Round)
+        drawLine(Palette.TextPrimary.copy(alpha = 0.14f), Offset(x, pad), Offset(x, size.height - pad), 3.dp.toPx(), StrokeCap.Round)
         drawLine(accent, Offset(x, size.height - pad), Offset(x, y), 3.dp.toPx(), StrokeCap.Round)
-        drawCircle(Color.White, 9.dp.toPx(), Offset(x, y))
+        drawCircle(Palette.TextPrimary, 9.dp.toPx(), Offset(x, y))
     }
 }

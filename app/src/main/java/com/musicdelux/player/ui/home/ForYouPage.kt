@@ -151,7 +151,7 @@ fun ForYouPage() {
                             Modifier.width(112.dp).clickable { actions.navigate(Routes.artist(artist.name)) },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            ArtworkImage(artist.cover, Modifier.size(112.dp), CircleShape, Md.Person)
+                            com.musicdelux.player.ui.components.ArtistImage(artist.name, artist.cover, Modifier.size(112.dp))
                             Spacer(Modifier.height(8.dp))
                             Text(artist.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("$plays reproducciones", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)

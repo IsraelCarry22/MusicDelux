@@ -64,6 +64,13 @@ class Prefs(context: Context) {
         _accent.value = v; sp.edit().putString("accent", v).apply()
     }
 
+    /** Tema sólido de la app (fondo, superficies y textos). Ver [com.musicdelux.player.ui.theme.AppThemes]. */
+    private val _theme = MutableStateFlow(sp.getString("theme", null) ?: if (sp.getBoolean("amoled", false)) "amoled" else "dark")
+    val theme: StateFlow<String> = _theme.asStateFlow()
+    fun setTheme(v: String) {
+        _theme.value = v; sp.edit().putString("theme", v).apply()
+    }
+
     private val _amoled = boolFlow("amoled", false)
     val amoled: StateFlow<Boolean> = _amoled.asStateFlow()
     fun setAmoled(v: Boolean) = setBool(_amoled, "amoled", v)

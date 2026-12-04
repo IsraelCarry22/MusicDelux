@@ -183,6 +183,9 @@ fun DetailScreen(type: String, key: String) {
                                 add(MenuAction("Editar reglas", Md.Tune) { actions.editRules(ruleId) })
                                 add(MenuAction("Eliminar lista inteligente", Md.Delete) { deleting = true })
                             }
+                            if (type == "artist") add(MenuAction("Cambiar imagen del artista", Md.Person) {
+                                actions.pickArtistImage(key, data.songs.firstOrNull())
+                            })
                             if (type == "folder") add(MenuAction("Ocultar carpeta", Md.VisibilityOff) {
                                 c.prefs.setFolderHidden(key, true); actions.back()
                             })
@@ -197,7 +200,13 @@ fun DetailScreen(type: String, key: String) {
             }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ArtworkImage(
+                    if (type == "artist") {
+                        // Toca la foto para cambiarla (buscar en línea, galería o navegador).
+                        com.musicdelux.player.ui.components.ArtistImage(
+                            key, data.songs.firstOrNull(),
+                            Modifier.size(200.dp).clip(CircleShape).clickable { actions.pickArtistImage(key, data.songs.firstOrNull()) },
+                        )
+                    } else ArtworkImage(
                         data.songs.firstOrNull(), Modifier.size(200.dp),
                         if (data.round) CircleShape else RoundedCornerShape(18.dp), data.icon,
                     )
@@ -221,15 +230,15 @@ fun DetailScreen(type: String, key: String) {
                     Box {
                         Row(
                             Modifier.clip(RoundedCornerShape(50))
-                                .background(if (sort != DetailSort.ORIGINAL) Color.White else Palette.SurfaceHigh)
+                                .background(if (sort != DetailSort.ORIGINAL) Palette.TextPrimary else Palette.SurfaceHigh)
                                 .clickable { sortMenu = true }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val on = sort != DetailSort.ORIGINAL
-                            Icon(Md.Sort, null, tint = if (on) Color.Black else Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Md.Sort, null, tint = if (on) Palette.Background else Palette.TextPrimary, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(6.dp))
-                            Text(sort.label, style = MaterialTheme.typography.labelLarge, color = if (on) Color.Black else Color.White)
+                            Text(sort.label, style = MaterialTheme.typography.labelLarge, color = if (on) Palette.Background else Palette.TextPrimary)
                         }
                         DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                             DetailSort.entries.forEach { o ->

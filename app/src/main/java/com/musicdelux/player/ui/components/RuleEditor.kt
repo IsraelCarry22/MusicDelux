@@ -77,7 +77,7 @@ fun RulePlaylistEditor(id: Long?, onDismiss: () -> Unit) {
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Palette.Accent, cursorColor = Palette.Accent, focusedLabelColor = Palette.Accent,
-        unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
+        unfocusedBorderColor = Palette.TextPrimary.copy(alpha = 0.2f),
     )
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color(0xFF26262A)) {
@@ -137,7 +137,7 @@ fun RulePlaylistEditor(id: Long?, onDismiss: () -> Unit) {
 private fun RuleRow(rule: Rule, onChange: (Rule) -> Unit, onRemove: () -> Unit, fieldColors: androidx.compose.material3.TextFieldColors) {
     Column(
         Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.05f)).padding(10.dp)
+            .background(Palette.TextPrimary.copy(alpha = 0.05f)).padding(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Chooser(rule.field.label, RuleField.entries.map { it.label }) { i ->

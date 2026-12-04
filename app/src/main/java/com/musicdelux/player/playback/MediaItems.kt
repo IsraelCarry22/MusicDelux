@@ -15,6 +15,8 @@ fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
             .setArtist(displayArtist)
             .setAlbumTitle(displayAlbum)
             .setArtworkUri(artworkUri)
+            // Duración conocida desde el inicio: la barra de la notificación no se encoge al cambiar de canción.
+            .apply { if (duration > 0) setDurationMs(duration) }
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .setExtras(android.os.Bundle().apply { putLong(EXTRA_SONG_ID, id) })

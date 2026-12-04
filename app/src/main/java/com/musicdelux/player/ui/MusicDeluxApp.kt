@@ -107,6 +107,8 @@ fun MusicDeluxApp(container: AppContainer) {
     var pendingDelete by remember { mutableStateOf<List<Song>>(emptyList()) }
     var coverFor by remember { mutableStateOf<List<Song>>(emptyList()) }
     var coverPicker by remember { mutableStateOf<Song?>(null) }
+    var artistPicker by remember { mutableStateOf<Pair<String, Song?>?>(null) }
+    var artistForGallery by remember { mutableStateOf<String?>(null) }
     var webRequest by remember { mutableStateOf<com.musicdelux.player.ui.web.WebRequest?>(null) }
     /** Editor de lista inteligente: null = cerrado, -1 = nueva, id = editar. */
     var rulesEditor by remember { mutableStateOf<Long?>(null) }
@@ -139,6 +141,15 @@ fun MusicDeluxApp(container: AppContainer) {
                 when { file == null -> "No se pudo usar esa imagen"; songs.size > 1 -> "Portada aplicada a ${songs.size} canciones"; else -> "Portada actualizada" },
                 Md.Image,
             )
+        }
+    }
+
+    val artistLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val name = artistForGallery ?: return@rememberLauncherForActivityResult
+        artistForGallery = null
+        if (uri != null) scope.launch {
+            val ok = container.artistImages.setFromUri(name, uri)
+            feedback.show(if (ok) "Imagen de $name actualizada" else "No se pudo usar esa imagen", Md.Person)
         }
     }
 
@@ -216,6 +227,7 @@ fun MusicDeluxApp(container: AppContainer) {
             writeTags = { requestWrite(it) },
             openKaraoke = { karaoke = true },
             openWeb = { webRequest = it },
+            pickArtistImage = { name, fallback -> artistPicker = name to fallback },
         )
     }
 
@@ -303,6 +315,17 @@ fun MusicDeluxApp(container: AppContainer) {
         addToPlaylist?.let { s -> AddToPlaylistDialog(s) { addToPlaylist = null } }
         details?.let { s -> SongDetailsSheet(s, onEdit = { details = null; editing = s }) { details = null } }
         editing?.let { s -> EditTagsSheet(s) { editing = null } }
+        artistPicker?.let { (name, fallback) ->
+            com.musicdelux.player.ui.components.ArtistPickerSheet(
+                name, fallback,
+                onGallery = {
+                    artistPicker = null
+                    artistForGallery = name
+                    artistLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onDismiss = { artistPicker = null },
+            )
+        }
         coverPicker?.let { s ->
             com.musicdelux.player.ui.components.CoverPickerSheet(
                 s,

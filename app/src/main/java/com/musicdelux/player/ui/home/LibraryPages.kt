@@ -61,6 +61,7 @@ import com.musicdelux.player.ui.components.FilterDim
 import com.musicdelux.player.ui.components.IconTile
 import com.musicdelux.player.ui.components.LocalActions
 import com.musicdelux.player.ui.components.MenuAction
+import com.musicdelux.player.ui.components.ArtistImage
 import com.musicdelux.player.ui.components.SectionTitle
 import com.musicdelux.player.ui.components.SongFilter
 import com.musicdelux.player.ui.components.SongRow
@@ -397,9 +398,13 @@ fun ArtistsPage(filter: SongFilter, onFilter: (SongFilter) -> Unit) {
             items(shown, key = { it.name }) { a ->
                 CollectionRow(
                     a.name, "${a.albumCount} ${if (a.albumCount == 1) "álbum" else "álbumes"} · ${songsLabel(a.songs.size)}",
-                    leading = { ArtworkImage(a.cover, Modifier.fillMaxSize(), CircleShape, Md.Person) },
+                    leading = { ArtistImage(a.name, a.cover, Modifier.fillMaxSize()) },
                     onClick = { actions.navigate(Routes.artist(a.name)) },
-                    onMore = { actions.showCollectionMenu(a.name, a.songs, emptyList()) },
+                    onMore = {
+                        actions.showCollectionMenu(a.name, a.songs, listOf(
+                            MenuAction("Cambiar imagen del artista", Md.Person) { actions.pickArtistImage(a.name, a.cover) },
+                        ))
+                    },
                 )
             }
         }

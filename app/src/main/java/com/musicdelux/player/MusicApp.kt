@@ -50,6 +50,7 @@ class AppContainer(app: Application) {
     val player = PlayerConnection(app, repository, prefs, scope)
     val sleepTimer = SleepTimer(scope, player)
     val lyrics = LyricsRepository(app)
+    val artistImages = com.musicdelux.player.data.ArtistImages(app)
     val loudness = com.musicdelux.player.data.LoudnessManager(app, db, repository, scope)
     val backup = com.musicdelux.player.data.BackupManager(app, db, repository, prefs)
     val network = com.musicdelux.player.data.NetworkMonitor(app, prefs)

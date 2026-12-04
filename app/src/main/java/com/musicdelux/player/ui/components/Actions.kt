@@ -30,6 +30,8 @@ class AppActions(
     val openKaraoke: () -> Unit,
     /** Navegador dentro de la app para buscar una portada o una letra. */
     val openWeb: (com.musicdelux.player.ui.web.WebRequest) -> Unit,
+    /** Elegir la foto de un artista (en línea, galería o navegador). */
+    val pickArtistImage: (name: String, fallback: Song?) -> Unit,
 )
 
 val LocalActions = staticCompositionLocalOf<AppActions> { error("AppActions no disponible") }

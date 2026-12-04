@@ -12,6 +12,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +75,7 @@ import kotlin.math.roundToInt
 
 private enum class PlayerSheet { NONE, QUEUE, TIMER, SPEED, MORE }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NowPlayingScreen(onClose: () -> Unit) {
     val c = LocalContainer.current
@@ -145,7 +148,15 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                     if (lyricsMode) {
                         LyricsView(s, position, Modifier.fillMaxSize())
                     } else {
-                        Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { showLyrics = true }, contentAlignment = Alignment.Center) {
+                        // Toque: letras · mantener pulsado: cambiar la portada de esta canción.
+                        Box(
+                            Modifier.fillMaxSize().combinedClickable(
+                                interactionSource = null, indication = null,
+                                onLongClick = { actions.pickCover(s) },
+                                onClick = { showLyrics = true },
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             if (vinyl) VinylArt(s, playing) else CoverArt(s, playing)
                         }
                     }

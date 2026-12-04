@@ -45,6 +45,32 @@ import com.musicdelux.player.ui.LocalContainer
 import com.musicdelux.player.ui.formatTime
 import com.musicdelux.player.ui.theme.Palette
 
+/** Foto del artista elegida por el usuario o, si no hay, la portada de una de sus canciones. */
+@Composable
+fun ArtistImage(
+    name: String,
+    fallback: Song?,
+    modifier: Modifier = Modifier,
+    shape: Shape = androidx.compose.foundation.shape.CircleShape,
+) {
+    val images by com.musicdelux.player.ui.LocalContainer.current.artistImages.paths
+        .collectAsStateWithLifecycle()
+    val path = images[name.trim().lowercase()]
+    if (path == null) {
+        ArtworkImage(fallback, modifier, shape, Md.Person)
+    } else {
+        Box(modifier.clip(shape).background(Palette.SurfaceHigh), contentAlignment = Alignment.Center) {
+            SubcomposeAsyncImage(
+                model = java.io.File(path),
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                error = { PlaceholderIcon(Md.Person) },
+            )
+        }
+    }
+}
+
 @Composable
 fun ArtworkImage(
     song: Song?,
