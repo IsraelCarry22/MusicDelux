@@ -3,6 +3,12 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.9.4 -->
+## v0.9.4 — Menús con el color de tu tema y cola más clara
+
+- **Menú de la canción y Detalles**: ahora usan el color de tu tema en lugar de un gris fijo, y el botón Aceptar usa tu color de acento.
+- **Cola de reproducción**: la canción que suena ya no muestra la opción de quitarla al deslizarla, y su fila tiene un fondo sólido para que el nombre se lea bien.
+
 <!-- v0.9.3 -->
 ## v0.9.3 — Color fijo en el reproductor
 

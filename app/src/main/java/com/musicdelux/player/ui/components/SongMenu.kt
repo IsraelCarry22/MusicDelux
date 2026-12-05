@@ -72,7 +72,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val SheetColor = Color(0xFF26262A)
+private val SheetColor: Color get() = Palette.Surface
 private val Danger = Color(0xFFFF4D4D)
 
 // ============================ Menú de canción ============================
@@ -274,7 +274,7 @@ fun SongDetailsSheet(song: Song, onEdit: () -> Unit, onDismiss: () -> Unit) {
                 ) { Text("EDITAR", fontWeight = FontWeight.Bold) }
                 Button(
                     onClick = onDismiss, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE5251B), contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent, contentColor = Color.White),
                 ) { Text("ACEPTAR", fontWeight = FontWeight.Bold) }
             }
         }

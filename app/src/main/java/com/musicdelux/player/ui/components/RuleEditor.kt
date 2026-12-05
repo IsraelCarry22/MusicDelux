@@ -80,7 +80,7 @@ fun RulePlaylistEditor(id: Long?, onDismiss: () -> Unit) {
         unfocusedBorderColor = Palette.TextPrimary.copy(alpha = 0.2f),
     )
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color(0xFF26262A)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Palette.Surface) {
         Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = 20.dp)) {
             Text(if (existing == null) "Nueva lista inteligente" else "Editar lista inteligente", style = MaterialTheme.typography.headlineSmall)
             Text("Se actualiza sola cuando agregas o escuchas música.", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)

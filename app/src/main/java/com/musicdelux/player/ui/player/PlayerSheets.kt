@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
@@ -197,6 +198,8 @@ fun QueueSheet(onDismiss: () -> Unit) {
                         enableDismissFromStartToEnd = !current && dragKey == null,
                         enableDismissFromEndToStart = !current && dragKey == null,
                         backgroundContent = {
+                            // La que suena no se puede quitar: no se muestra la opción.
+                            if (current) return@SwipeToDismissBox
                             val toEnd = swipe.dismissDirection == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
                             Row(
                                 Modifier.fillMaxSize().background(Palette.Accent.copy(alpha = 0.85f)).padding(horizontal = 24.dp),
@@ -217,7 +220,7 @@ fun QueueSheet(onDismiss: () -> Unit) {
                             .background(
                                 when {
                                     dragged -> Palette.SurfaceHigh
-                                    current -> Palette.Accent.copy(alpha = 0.12f)
+                                    current -> Palette.Accent.copy(alpha = 0.16f).compositeOver(Palette.Surface)
                                     else -> Palette.Surface
                                 }
                             )
@@ -245,7 +248,7 @@ fun QueueSheet(onDismiss: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
-                                color = if (current) Palette.Accent else Palette.TextPrimary)
+                                color = Palette.TextPrimary, fontWeight = if (current) androidx.compose.ui.text.font.FontWeight.Bold else null)
                             Text("${s.displayArtist} · ${formatTime(s.duration)}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                                 color = Palette.TextSecondary)
                         }
