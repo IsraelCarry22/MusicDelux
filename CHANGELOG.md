@@ -3,6 +3,11 @@
 Descarga el APK de cada versión en [Releases](../../releases). Para actualizar, instala el APK encima de la versión anterior
 (o usa **Ajustes → Buscar actualizaciones** desde la v0.6.0).
 
+<!-- v0.9.5 -->
+## v0.9.5 — Ecualizador con más volumen
+
+- **Ecualizador más fuerte y limpio**: antes, al subir cualquier banda, el ecualizador bajaba todo el volumen para evitar saturación, y por eso se escuchaba más bajo que otros reproductores con la misma curva. Ahora ya no resta volumen y suma una ganancia limpia de hasta 4 dB; un limitador rápido solo controla los picos que se pasarían, sin distorsión. Tus bandas y presets no cambian, y no hay barra nueva: funciona solo con el ecualizador encendido (Android 9 o superior).
+
 <!-- v0.9.4 -->
 ## v0.9.4 — Menús con el color de tu tema y cola más clara
 

@@ -140,10 +140,13 @@ class AudioEffectsManager(private val prefs: Prefs) {
                 val e = DynamicsProcessing.Eq(true, true, g.size)
                 g.indices.forEach { i -> e.setBand(i, DynamicsProcessing.EqBand(true, cutoff(freqs, i), g[i] / 100f)) }
                 d.setPreEqAllChannelsTo(e)
-                // Margen para que los realces no saturen; el limitador atrapa los picos.
+                // Antes se bajaba todo el volumen a la mitad del realce más alto, y por eso sonaba más bajo
+                // que otros reproductores. Ahora no se resta nada y se suma una ganancia limpia
+                // (menor cuanto más realce ya tenga la curva). El limitador solo toca los picos que
+                // pasarían de 0 dB, así que no hay distorsión por saturación.
                 val boost = (g.maxOrNull() ?: 0).coerceAtLeast(0) / 100f
-                d.setInputGainAllChannelsTo(-boost * 0.5f)
-                d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -1f, 0f))
+                d.setInputGainAllChannelsTo((MAKEUP_DB - boost * 0.25f).coerceIn(0f, MAKEUP_DB))
+                d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 0.5f, 80f, 12f, -0.3f, 0f))
                 d.enabled = on
             }
             return
@@ -274,6 +277,8 @@ class AudioEffectsManager(private val prefs: Prefs) {
         const val CUSTOM = "custom"
         const val MIN_LEVEL = -1500
         const val MAX_LEVEL = 1500
+        /** Ganancia extra (dB) que da el ecualizador encendido con la curva plana. */
+        private const val MAKEUP_DB = 4f
 
         val FREQS_10 = listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
         val FREQS_5 = listOf(60, 230, 910, 3600, 14000)

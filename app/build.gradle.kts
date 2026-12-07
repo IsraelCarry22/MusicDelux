@@ -20,8 +20,8 @@ android {
         applicationId = "com.musicdelux.player"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.9.4"
+        versionCode = 18
+        versionName = "0.9.5"
         // Repositorio de GitHub donde se publican las versiones (para "Buscar actualizaciones").
         buildConfigField("String", "GITHUB_REPO", "\"IsraelCarry22/MusicDelux\"")
     }
